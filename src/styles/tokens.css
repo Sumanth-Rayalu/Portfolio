@@ -1,0 +1,35 @@
+@font-face {
+  font-family: 'Space Grotesk Variable';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+:root {
+  color-scheme: dark;
+  --obsidian-black: #080809;
+  --absolute-black: #000000;
+  --graphite: #161619;
+  --charcoal: #252529;
+  --deep-burgundy: #48080f;
+  --crimson: #b51225;
+  --energy-red: #ff304f;
+  --silver: #e8e8ec;
+  --muted-silver: #a1a1aa;
+  --secondary-text: #85858e;
+  --line: #29272b;
+  --display: 'Space Grotesk Variable', 'Arial Narrow', sans-serif;
+  --body: 'Inter Variable', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', Consolas, monospace;
+  --gutter: clamp(22px, 3.15vw, 64px);
+  --header: 76px;
+  --footer: 80px;
+  --travel: 445svh;
+}

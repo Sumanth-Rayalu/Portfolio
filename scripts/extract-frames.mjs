@@ -71,7 +71,7 @@ const filename = (index) => `frame_${String(index + 1).padStart(4, '0')}.webp`
 const frames = selected.map((sourceIndex, index) => ({
   sourceIndex, time: timestamps[sourceIndex],
   desktop: `${prefix}desktop/${filename(index)}`,
-  mobile: `${prefix}mobile/${filename(index)}`,
+  mobile: `${prefix}${full ? 'desktop' : 'mobile'}/${filename(index)}`,
 }))
 directory(join(output, 'posters'))
 
