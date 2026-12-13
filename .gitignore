@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.npm-cache/
+.tools/
+artifacts/
+playwright-report/
+test-results/
+*.local
+asset-source/home-avatar.mp4
+assets-source/home-avatar.mp4
