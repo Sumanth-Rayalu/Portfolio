@@ -48,8 +48,8 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   })
 
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('progressbar')).toHaveCSS('clip-path', 'inset(50%)')
-  await expect(page.locator('.loading')).toHaveText('PSR—ARISE')
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await expect(page.locator('.load-labels span').first()).toHaveText('0%')
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await capture(page, '01-loading')
   release()
@@ -87,7 +87,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await expect(page).toHaveTitle('PSR—ARISE')
   await expect(page.locator('.brand')).toHaveText('PSR—ARISE')
   await expect(page.getByRole('button', { name: 'Skip intro' })).toHaveCSS('clip-path', 'inset(50%)')
-  await expect(page.locator('.opening')).not.toContainText(/obsidian|identity\s*\/|chapter|scroll to explore|\d+%/i)
+  await expect(page.locator('.opening')).not.toContainText(/obsidian|identity\s*\/|chapter|scroll to explore|\d+%/i, { useInnerText: true })
   await expect(page.locator('.viewport-frame, .viewfinder, .masthead, .scene-controls, .scene-shade')).toHaveCount(0)
   await capture(page, '08-identity-1440x900')
   const painted = await page.locator('canvas').getAttribute('data-paints')
@@ -282,6 +282,8 @@ test('a missing target preserves canvas pixels and a failed manifest provides a 
   await page.reload()
   await expect(page.locator('.rail')).toHaveAttribute('data-mode', 'static')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue to portfolio' }).click()
+  await ready(page)
   await expect(page.locator('.scene-poster')).toHaveAttribute('src', /final-desktop/)
 })
 

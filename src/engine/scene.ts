@@ -1,3 +1,4 @@
+import type { mountIntroduction } from './introduction'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
@@ -22,19 +23,14 @@ function child<ElementType extends HTMLElement = HTMLElement>(parent: HTMLElemen
   return parent.querySelector<ElementType>(selector)!
 }
 
-export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean) {
+export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean, intro: ReturnType<typeof mountIntroduction>) {
   const stage = child(rail, '.stage')
-  const alreadyOpen = stage.dataset.phase === 'ready'
-  const canvas = child<HTMLCanvasElement>(stage, 'canvas')
+  const canvas = child<HTMLCanvasElement>(stage, '.cinematic-canvas')
   const fallback = child<HTMLImageElement>(stage, '.scene-poster')
   const identity = child(stage, '.identity')
   const heading = child(identity, 'h1')
   const chapter = child(stage, '.chapter')
   const skip = child<HTMLButtonElement>(stage, '.skip')
-  const loading = child(stage, '.loading')
-  const loadMeter = child(loading, '[role="progressbar"]')
-  const gate = child(stage, '.awakening')
-  const gatePanels = gate.querySelectorAll('.gate')
   const controller = new AbortController()
   const renderFrame = reduced ? null : createRenderer(canvas, mobile)
 
@@ -42,16 +38,13 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean)
   let points: ReturnType<typeof timeline> | undefined
   let data: ReturnType<typeof parseManifest> | undefined
   let mode = reduced || !renderFrame ? 'static' : 'cinematic'
-  let phase = ''
   let progress = -1
   let direction = 1
   let requested = -1
   let dirty = true
   let resized = true
   let paints = 0
-  let readiness = 0
   let currentPoster = 'opening'
-  let loadingTween: gsap.core.Timeline | undefined
   let trigger: ScrollTrigger | undefined
   let lenis: Lenis | undefined
   let resizeObserver: ResizeObserver | undefined
@@ -61,16 +54,6 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean)
   reveal.fromTo(identity.querySelectorAll('[data-reveal]'), { opacity: 0, y: mobile ? 8 : 14 }, {
     opacity: 1, y: 0, duration: 0.58, stagger: 0.072, ease: 'power2.out',
   })
-
-  function phaseTo(value: string) {
-    phase = value
-    stage.dataset.phase = value
-  }
-
-  function updateLoading() {
-    const percent = Math.round(++readiness / 3 * 100)
-    loadMeter.setAttribute('aria-valuenow', String(percent))
-  }
 
   function sync(p: number) {
     if (progress === p) return
@@ -151,7 +134,7 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean)
 
   function startScroll() {
     if (!mobile) {
-      lenis = new Lenis({ lerp: 0.18, smoothWheel: true, syncTouch: false, autoRaf: false })
+      lenis = new Lenis({ lerp: 0.18, smoothWheel: true, syncTouch: false, autoRaf: false, prevent: () => document.documentElement.hasAttribute('data-intro-lock') })
       lenis.on('scroll', ScrollTrigger.update)
     }
     trigger = ScrollTrigger.create({
@@ -188,39 +171,27 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean)
     fallback.src = poster('final', mobile)
     gsap.set([identity, chapter, ...identity.querySelectorAll('[data-reveal]')], { clearProps: 'all' })
     identity.inert = chapter.inert = false
-    phaseTo('ready')
-  }
-
-  function unlock(immediate = false) {
-    if (phase === 'ready') return
-    loadingTween?.kill()
-    if (immediate) {
-      gsap.set([loading, gate], { autoAlpha: 0 })
-      phaseTo('ready')
-      return
-    }
-    phaseTo('awakening')
-    loadingTween = gsap.timeline({ onComplete: () => phaseTo('ready') })
-      .to(loading, { autoAlpha: 0, duration: 0.48, ease: 'power2.out' })
-      .to(gate.querySelectorAll('.gate-seal, .gate-seam'), { opacity: 0, duration: 0.65 }, 0.42)
-      .to(gatePanels[0], { xPercent: -102, rotateY: -19, duration: 1.48, ease: 'power2.inOut' }, 0.75)
-      .to(gatePanels[1], { xPercent: 102, rotateY: 19, duration: 1.48, ease: 'power2.inOut' }, 0.75)
-      .set(gate, { autoAlpha: 0 })
   }
 
   async function load() {
-    const boot = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)])
+    const started = performance.now()
+    const boot = AbortSignal.any([controller.signal, AbortSignal.timeout(18_000)])
     const variant = mobile ? 'mobile' : 'desktop'
     try {
+      let prepared = 0
+      function assetReady(weight: number) {
+        prepared += weight
+        if (!controller.signal.aborted) intro.prepare(prepared)
+      }
       const manifest = fetch(`${posterRoot}/manifest.json`, { signal: boot }).then(async (response) => {
         if (!response.ok) throw new Error('Manifest unavailable.')
         const parsed = parseManifest(await response.json())
-        updateLoading()
+        assetReady(.35)
         return parsed
       })
       const opening = decodeFrame(poster('opening', mobile), boot).then((surface) => {
         surface.close()
-        updateLoading()
+        assetReady(.25)
         return true
       }).catch(() => false)
       data = await manifest
@@ -238,32 +209,49 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean)
         first?.close()
         return
       }
-      if (!first && !hasPoster) throw new Error('Opening imagery unavailable.')
-      // The poster can cover a failed frame request while the queue works ahead.
-      if (first) queue.cache.insert(0, first)
-      updateLoading()
-      if (!hasPoster) updateLoading()
+      if (!first || !hasPoster) {
+        first?.close()
+        throw new Error('Opening imagery unavailable.')
+      }
+      queue.cache.insert(0, first)
+      if (progress <= .002 && !renderFrame?.(first)) throw new Error('First frame unavailable.')
       draw()
-      unlock(progress > 0.002 || phase === 'ready')
+      const warm = performance.getEntriesByName(new URL(data.frames[0][variant], location.href).href)
+        .some(entry => (entry as PerformanceResourceTiming).decodedBodySize > 0 && (entry as PerformanceResourceTiming).transferSize === 0)
+      const cacheKey = 'psr-opening-ready-' + variant
+      let quickReturn = false
+      try {
+        quickReturn = sessionStorage.getItem(cacheKey) === '1' && performance.now() - started < 500
+        sessionStorage.setItem(cacheKey, '1')
+      } catch {
+        // Browsers with storage disabled can still use resource timing.
+      }
+      intro.prepare(1, warm || quickReturn)
       const final = new Image()
       final.fetchPriority = 'low'
       final.src = poster('final', mobile)
     } catch {
-      if (!controller.signal.aborted) staticView()
+      if (!controller.signal.aborted) { staticView(); intro.fail() }
     }
   }
 
-  if (mode === 'static') staticView()
-  else {
+  intro.prepare(0)
+  if (mode === 'static') {
+    staticView()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(18000)])
+    decodeFrame(poster('final', mobile), signal).then(frame => {
+      frame.close()
+      if (!controller.signal.aborted) intro.prepare(1)
+    }).catch(() => { if (!controller.signal.aborted) intro.fail() })
+  } else {
     rail.dataset.mode = mode
-    if (alreadyOpen) unlock(true)
-    else phaseTo('loading')
     startScroll()
     void load()
   }
 
   return {
     navigate(destination: Destination) {
+      intro.skip()
       if (mode === 'static') {
         if (destination === 'opening') {
           window.scrollTo({ top: 0, behavior: 'instant' })
@@ -275,7 +263,6 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean)
         return
       }
       if (!trigger) return
-      unlock(true)
       const position = destination === 'identity' ? readingPoint : 0
       const target = Math.ceil(trigger.start + (trigger.end - trigger.start) * position)
       if (lenis) lenis.scrollTo(target, { immediate: true, force: true })
@@ -288,11 +275,10 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean)
     destroy() {
       controller.abort()
       stopScroll()
-      loadingTween?.kill()
       reveal.kill()
       queue?.destroy()
       canvas.removeAttribute('data-frame')
-      gsap.set([loading, gate, ...gatePanels, ...gate.querySelectorAll('.gate-seal, .gate-seam'), identity,
+      gsap.set([identity,
         chapter, ...identity.querySelectorAll('[data-reveal]')], { clearProps: 'all' })
     },
   }

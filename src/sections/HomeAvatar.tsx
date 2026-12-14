@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { mountIntroduction } from '../engine/introduction'
 import { Awakening } from '../components/Awakening'
 import { Identity } from '../components/Identity'
 import { Loading } from '../components/Loading'
@@ -22,13 +23,21 @@ function useMedia(query: string) {
 
 export function HomeAvatar() {
   const rail = useRef<HTMLDivElement>(null)
+  const intro = useRef<ReturnType<typeof mountIntroduction>>(null)
   const scene = useRef<ReturnType<typeof mountScene>>(null)
   const mobile = useMedia(mobileQuery)
   const reduced = useMedia(reducedQuery)
 
   useEffect(() => {
     if (!rail.current) return
-    const current = mountScene(rail.current, mobile, reduced)
+    const controller = mountIntroduction(rail.current)
+    intro.current = controller
+    return () => { controller.destroy(); intro.current = null }
+  }, [])
+
+  useEffect(() => {
+    if (!rail.current || !intro.current) return
+    const current = mountScene(rail.current, mobile, reduced, intro.current)
     scene.current = current
     return () => {
       scene.current = null
