@@ -5,7 +5,6 @@ export function Identity() {
   return (
     <section className="identity" aria-labelledby="identity">
       <div className="identity-left">
-        <p className="eyebrow identity-label" data-reveal><span />{identity.label}</p>
         <h1 id="identity" tabIndex={-1}>
           {identity.name.map((line) => <span key={line} className="identity-line"><span data-reveal>{line}</span></span>)}
         </h1>

@@ -1,6 +1,6 @@
 # PSR–ARISE V2 / OBSIDIAN
 
-A cinematic portfolio opening for P. Sumanth Rayalu. A loading screen and Gothic doors reveal the original footage. Scrolling moves through the footage in either direction, holds the final portrait behind the introduction, and brings a second chapter up over the scene.
+A cinematic portfolio opening for P. Sumanth Rayalu. A loading screen and Gothic doors reveal the original footage as a full-bleed background. Scrolling moves through the footage in either direction, holds the final portrait behind the introduction, and brings a second chapter up over the scene.
 
 ## Run locally
 
@@ -43,10 +43,10 @@ The manifest records the measured source characteristics, frame indices and time
 | 50–65% | Portrait approach through 12.05 s |
 | 65–70% | Introduction comes in and the scene settles on the final frame at 12.958333 s |
 | 70–85% | Stationary portrait and introduction reading stage |
-| 85–95% | Introduction fades and moves up while the portrait dims slightly |
+| 85–95% | Introduction fades and moves up over the held portrait |
 | 95–100% | Chapter two rises and covers the viewport |
 
-The scroll distance is 445 small viewport heights on desktop and 405 on mobile. The native sticky stage and ScrollTrigger follow the page scroll. Lenis smooths desktop wheel input and leaves touch scrolling native. The skip button jumps to the reading stage and focuses the heading. The next-chapter and return controls support mouse, touch, and keyboard. Reduced motion, unavailable Canvas 2D, and failed critical assets use the final poster and a static reading layout.
+The scroll distance is 445 small viewport heights on desktop and 405 on mobile. The native sticky stage and ScrollTrigger follow the page scroll. Lenis smooths desktop wheel input and leaves touch scrolling native. The keyboard skip control appears on focus, jumps to the reading stage, and focuses the heading. Chapter two arrives as the visitor scrolls. Reduced motion, unavailable Canvas 2D, and failed critical assets use the final poster and a static reading layout.
 
 ## Personalize and extend
 
@@ -59,7 +59,7 @@ The scroll distance is 445 small viewport heights on desktop and 405 on mobile. 
 
 The opening loads the manifest, opening poster, and the first encoded frame with a bounded timeout. The final poster is fetched at low priority and becomes the fallback when the introduction is reached. The directional frame queue allows up to four desktop or three mobile requests at once. Its decoded LRU cache is bounded by approximately 128 MiB on desktop or 56 MiB on mobile, excluding short-lived in-flight decodes and the canvas backing store. The browser manages its encoded HTTP cache independently.
 
-The canvas repaints when the frame or size changes. Slow or missing frames keep the closest available image visible, with the poster available if Canvas 2D fails. The canvas caps its backing dimensions and DPR. Work pauses in hidden tabs and frame bitmaps are released when they leave the cache.
+The canvas and fallback poster cover the viewport. Their crop keeps the subject horizontally centered and preserves headroom on wide screens. On narrow displays, introduction text stacks below the face. The canvas repaints when the frame or size changes and caps its backing dimensions and DPR. Slow or missing frames keep the closest available image visible, with the poster available if Canvas 2D fails. Work pauses in hidden tabs and frame bitmaps are released when they leave the cache.
 
 ## Test and compare
 
@@ -72,7 +72,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Set `PSR_BROWSER_CHANNEL=chrome` to use an installed Chrome. The main suite starts a production preview on port 4173 and saves visual checkpoints under `artifacts/screenshots/`. Vitest covers manifest validation, adaptive lookup, timing, cache behavior, and prefetch priorities.
+Set `PSR_BROWSER_CHANNEL=chrome` to use an installed Chrome. The main suite starts a production preview on port 4173 and saves visual checkpoints under `artifacts/fullscreen/`. Vitest covers manifest validation, adaptive lookup, timing, cache behavior, and prefetch priorities.
 
 For a development-only comparison, generate the full 24 fps desktop sequence and start Vite:
 

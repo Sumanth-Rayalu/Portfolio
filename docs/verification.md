@@ -1,5 +1,7 @@
 # OBSIDIAN delivery and verification
 
+This report records the original opening delivery. The fullscreen redesign captures are in `artifacts/fullscreen/`.
+
 The local project includes the foundation and asset pipeline, canvas and scroll engine, loading and awakening scenes, HTML identity reveal and reading hold, chapter overlap, responsive and accessible fallbacks, performance instrumentation, tests, and documentation. These cover checkpoints CP01–CP12.
 
 ## Footage and payload

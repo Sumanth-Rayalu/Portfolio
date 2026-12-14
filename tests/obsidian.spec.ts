@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
-import { capture, frameTime, ready, seek, withinViewport } from './browser-helpers'
+import { capture, expectFullscreen, frameTime, ready, seek, withinViewport } from './browser-helpers'
 
 declare global {
   interface Window {
@@ -48,7 +48,8 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   })
 
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('progressbar')).toBeVisible()
+  await expect(page.getByRole('progressbar')).toHaveCSS('clip-path', 'inset(50%)')
+  await expect(page.locator('.loading')).toHaveText('PSR—ARISE')
   await page.evaluate(() => document.fonts.ready.then(() => true))
   await capture(page, '01-loading')
   release()
@@ -63,6 +64,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
 
   await ready(page)
   await expect(page.locator('canvas')).toHaveAttribute('data-frame', '0')
+  await expectFullscreen(page)
   await capture(page, '04-genesis')
   await page.mouse.move(700, 400)
   await page.mouse.wheel(0, 650)
@@ -82,7 +84,12 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   const reading = page.getByRole('heading', { level: 1 })
   await expect(reading).toBeVisible()
   await expect(page.locator('.identity [data-reveal]').first()).toHaveCSS('opacity', '1')
-  await capture(page, '08-identity')
+  await expect(page).toHaveTitle('PSR—ARISE')
+  await expect(page.locator('.brand')).toHaveText('PSR—ARISE')
+  await expect(page.getByRole('button', { name: 'Skip intro' })).toHaveCSS('clip-path', 'inset(50%)')
+  await expect(page.locator('.opening')).not.toContainText(/obsidian|identity\s*\/|chapter|scroll to explore|\d+%/i)
+  await expect(page.locator('.viewport-frame, .viewfinder, .masthead, .scene-controls, .scene-shade')).toHaveCount(0)
+  await capture(page, '08-identity-1440x900')
   const painted = await page.locator('canvas').getAttribute('data-paints')
   await seek(page, 0.84)
   await expect(page.locator('canvas')).toHaveAttribute('data-frame', final!)
@@ -95,6 +102,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await capture(page, '10-chapter-overlap')
   await seek(page, 1)
   await expect(page.getByRole('heading', { name: 'The next dimension' })).toBeVisible()
+  await expect(page.getByText('Opening cinematic uses AI-generated footage.')).toBeVisible()
   await expect(page.locator('.chapter')).toBeInViewport({ ratio: 0.99 })
   await capture(page, '11-chapter')
 
@@ -132,22 +140,33 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await writeFile('artifacts/browser-metrics.json', JSON.stringify(metrics, null, 2))
 })
 
-test('mobile loads the smaller frames and keeps the identity below the image', async ({ browser, baseURL }) => {
+test('mobile uses smaller frames and stacks the identity below the face', async ({ browser, baseURL }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true })
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
   try {
     await page.goto(baseURL!)
     await ready(page)
+    await expectFullscreen(page)
+    await capture(page, '390x844-opening')
+    await seek(page, 0.43)
+    await frameTime(page, 5.38, 5.66)
+    await capture(page, '390x844-orbit')
+    await seek(page, 0.56)
+    await frameTime(page, 8.7, 9.4)
+    await capture(page, '390x844-frontal')
     await seek(page, 0.78)
     await frameTime(page, 12.95, 13.01)
-    await withinViewport(page)
-    const portrait = (await page.locator('.viewport-frame').boundingBox())!
+    await expectFullscreen(page)
     const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!
-    expect(heading.y).toBeGreaterThan(portrait.y + portrait.height)
+    const headline = (await page.locator('.identity-headline').boundingBox())!
+    expect(heading.y).toBeGreaterThan(844 * 0.55)
+    expect(headline.y).toBeGreaterThan(heading.y + heading.height)
     expect(requests.some((url) => url.includes('/mobile/frame_'))).toBe(true)
     expect(requests.some((url) => url.includes('/desktop/frame_'))).toBe(false)
-    await capture(page, '12-mobile-identity')
+    await capture(page, '390x844-identity')
+    await seek(page, 0.975)
+    await capture(page, '390x844-transition')
     await page.setViewportSize({ width: 844, height: 390 })
     await ready(page)
     await seek(page, 0.78)
@@ -158,10 +177,20 @@ test('mobile loads the smaller frames and keeps the identity below the image', a
     await page.setViewportSize({ width: 320, height: 568 })
     await seek(page, 0.78)
     const copy = (await page.locator('.identity-description').boundingBox())!
-    const footer = (await page.locator('.scene-foot').boundingBox())!
-    expect(copy.y + copy.height).toBeLessThan(footer.y)
+    expect(copy.y + copy.height).toBeLessThan(568)
     await withinViewport(page)
     await capture(page, '16-mobile-compact')
+    await seek(page, 0)
+    await frameTime(page, 0, 0)
+    const touch = await page.context().newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 160, y: 450 }] })
+    for (const y of [410, 350, 290, 230, 180, 160, 140, 130]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 160, y }] })
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+    await expect.poll(async () => Number(await page.locator('canvas').getAttribute('data-source-time'))).toBeGreaterThan(0)
+    await touch.detach()
   } finally {
     await page.close()
   }
@@ -184,15 +213,50 @@ test('reduced motion shows a static portrait and makes the copy reachable by key
 
 test('skip works during loading and reverse scrolling returns to the previous stage', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Skip intro' }).click()
+  const skip = page.getByRole('button', { name: 'Skip intro' })
+  await page.keyboard.press('Tab')
+  await expect(skip).toBeFocused()
+  await expect(skip).toHaveCSS('clip-path', 'none')
+  await page.keyboard.press('Enter')
   await ready(page)
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await frameTime(page, 12.95, 13.01)
-  await page.getByRole('button', { name: 'Continue to chapter two' }).click()
+  await seek(page, 1)
   await expect(page.getByRole('button', { name: 'Return to start' })).toBeVisible()
   await page.getByRole('button', { name: 'Return to start' }).click()
   await frameTime(page, 0, 0.04)
+  await page.keyboard.press('PageDown')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+  await frameTime(page, 1, 3.5)
 })
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }]) {
+  test(`fullscreen composition at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    const prefix = `${viewport.width}x${viewport.height}`
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await ready(page)
+    await frameTime(page, 0, 0)
+    await expectFullscreen(page)
+    await capture(page, `${prefix}-opening`)
+    await seek(page, 0.43)
+    await frameTime(page, 5.38, 5.66)
+    await capture(page, `${prefix}-orbit`)
+    await seek(page, 0.56)
+    await frameTime(page, 8.7, 9.4)
+    await capture(page, `${prefix}-frontal`)
+    await seek(page, 0.76)
+    await frameTime(page, 12.95, 13.01)
+    await expectFullscreen(page)
+    const name = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+    const description = (await page.locator('.identity-description').boundingBox())!
+    expect(name.x + name.width).toBeLessThan(viewport.width * 0.36)
+    expect(description.x).toBeGreaterThan(viewport.width * 0.64)
+    await capture(page, `${prefix}-identity`)
+    await seek(page, 0.975)
+    await capture(page, `${prefix}-transition`)
+  })
+}
 
 test('a missing target preserves canvas pixels and a failed manifest provides a static fallback', async ({ page }) => {
   await page.route('**/desktop/frame_*.webp', async (route) => {

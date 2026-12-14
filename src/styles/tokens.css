@@ -24,12 +24,11 @@
   --silver: #e8e8ec;
   --muted-silver: #a1a1aa;
   --secondary-text: #85858e;
-  --line: #29272b;
   --display: 'Space Grotesk Variable', 'Arial Narrow', sans-serif;
   --body: 'Inter Variable', Arial, sans-serif;
   --mono: 'IBM Plex Mono', Consolas, monospace;
-  --gutter: clamp(22px, 3.15vw, 64px);
-  --header: 76px;
-  --footer: 80px;
+  --gutter: clamp(22px, 5vw, 94px);
+  --safe-left: max(var(--gutter), calc(env(safe-area-inset-left) + 12px));
+  --safe-right: max(var(--gutter), calc(env(safe-area-inset-right) + 12px));
   --travel: 445svh;
 }

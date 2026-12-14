@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 
-export const screenshots = 'artifacts/screenshots'
+export const screenshots = 'artifacts/fullscreen'
 
 export async function ready(page: Page) {
   await expect(page.locator('.stage')).toHaveAttribute('data-phase', 'ready')
@@ -29,9 +29,22 @@ export async function frameTime(page: Page, start: number, end: number) {
 
 export async function capture(page: Page, name: string) {
   await mkdir(screenshots, { recursive: true })
-  await page.screenshot({ path: `${screenshots}/${name}.png` })
+  await page.screenshot({ path: `${screenshots}/${name}.png`, scale: 'css' })
 }
 
 export async function withinViewport(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+}
+
+export async function expectFullscreen(page: Page) {
+  const viewport = page.viewportSize()!
+  await expect(page.locator('canvas')).toBeVisible()
+  await expect.poll(() => page.locator('canvas').boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
+  const canvas = await page.locator('canvas').evaluate((element: HTMLCanvasElement) => ({
+    width: element.width, height: element.height,
+  }))
+  expect(Math.abs(canvas.width / canvas.height - viewport.width / viewport.height)).toBeLessThan(0.005)
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(viewport.width)
+  await expect(page.locator('html')).toHaveCSS('scrollbar-width', 'none')
+  await withinViewport(page)
 }
