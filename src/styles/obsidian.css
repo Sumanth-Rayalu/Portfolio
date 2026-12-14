@@ -72,18 +72,6 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--energy
 .identity-headline span:last-child { color: #ff6378; }
 .identity-description { margin: 0; color: var(--silver); font: 400 clamp(.88rem, 1.18vw, 1.1rem)/1.55 var(--body); }
 
-.chapter {
-  position: absolute;
-  z-index: 4;
-  inset: 0;
-  display: grid;
-  align-items: center;
-  padding: clamp(24px, 6vw, 110px) var(--safe-right) clamp(85px, 10vh, 130px) var(--safe-left);
-  background: var(--obsidian-black);
-  transform: translateY(100%);
-}
-.chapter h2 { max-width: 9ch; margin: 0 0 .24em; font: 690 clamp(3rem, 10.5vw, 11rem)/.85 var(--display); letter-spacing: -.077em; }
-.chapter-description { margin: 0; color: var(--muted-silver); font-size: clamp(1rem, 1.35vw, 1.25rem); }
 .media-credit { margin-top: 1.25rem; color: var(--muted-silver); font-size: .875rem; }
 .chapter-return {
   position: absolute;
@@ -153,7 +141,6 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--energy
 [data-mode="static"] .stage { position: relative; height: auto; overflow: visible; }
 [data-mode="static"] .opening { height: auto; }
 [data-mode="static"] .identity { position: relative; min-height: 100dvh; padding-top: 64px; }
-[data-mode="static"] .chapter { position: relative; min-height: 72svh; transform: none; }
 [data-mode="static"] :is(.awakening, .loading, .cinematic-canvas) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }

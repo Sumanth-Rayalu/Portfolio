@@ -29,7 +29,7 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
   const fallback = child<HTMLImageElement>(stage, '.scene-poster')
   const identity = child(stage, '.identity')
   const heading = child(identity, 'h1')
-  const chapter = child(stage, '.chapter')
+  const chapter = child(rail.nextElementSibling as HTMLElement, '.identity-spread')
   const skip = child<HTMLButtonElement>(stage, '.skip')
   const controller = new AbortController()
   const renderFrame = reduced ? null : createRenderer(canvas, mobile)
@@ -56,10 +56,16 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
   })
 
   function sync(p: number) {
+    const state = presentation(p)
+    const height = stage.offsetHeight
+    // The chapter overlaps the rail's last viewport in document flow. Offset
+    // it during the handoff to preserve the original viewport-relative rise.
+    const naturalTop = rail.getBoundingClientRect().bottom - height
+    const offset = p < 1 ? Math.max(0, height * (1 - state.chapter) - naturalTop) : 0
+    gsap.set(chapter, { y: offset })
     if (progress === p) return
     if (progress >= 0) direction = p < progress ? -1 : 1
     progress = p
-    const state = presentation(p)
     const posterName = p >= 0.65 ? 'final' : 'opening'
     if (posterName !== currentPoster) {
       currentPoster = posterName
@@ -69,7 +75,6 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
     reveal.progress(state.entrance)
     gsap.set(identity, { opacity: state.opacity, y: state.lift })
     identity.inert = p <= 0.65 || p >= 0.95
-    gsap.set(chapter, { y: 0, yPercent: 100 * (1 - state.chapter) })
     chapter.inert = state.chapter < 0.99
   }
 

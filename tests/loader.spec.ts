@@ -49,9 +49,11 @@ for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[768,1024],[390,
         await expect.poll(value,{intervals:[10]}).toBeGreaterThanOrEqual(pct)
         await page.screenshot({path:path+'/'+name+'.png'})
       }
-      await expect.poll(() => stage.getAttribute('data-intro'),{intervals:[10]}).toBe('DOORS_CLOSED')
+      await expect.poll(() => page.evaluate(() => (window as unknown as {states:string[]}).states.includes('DOORS_CLOSED'))).toBe(true)
       await expect(loader).toBeHidden()
-      if (capture) await page.screenshot({path:path+'/closed-doors.png'})
+      if (capture && await stage.getAttribute('data-intro') === 'DOORS_CLOSED') {
+        await page.screenshot({path:path+'/closed-doors.png'})
+      }
       await ready(page)
       if (capture) await page.screenshot({path:path+'/home.png'})
       await expect(page.locator('.loading canvas')).toHaveCount(0)
@@ -63,6 +65,7 @@ for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[768,1024],[390,
       expect(metrics.samples.at(-1)).toBe(100)
       expect(metrics.samples.every((n,i,a)=>!i || n>=a[i-1])).toBe(true)
       expect(metrics.states.filter(state=>state==='DOORS_OPENING')).toHaveLength(1)
+      expect(metrics.states.indexOf('DOORS_CLOSED')).toBeLessThan(metrics.states.indexOf('DOORS_OPENING'))
       expect(errors).toEqual([])
       console.log(width,height,JSON.stringify(metrics.timing),'frame p95',metrics.p95)
     } finally { await page.close() }

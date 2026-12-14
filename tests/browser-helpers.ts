@@ -22,7 +22,7 @@ export async function seek(page: Page, progress: number) {
 
 export async function frameTime(page: Page, start: number, end: number) {
   await expect.poll(async () => {
-    const time = Number(await page.locator('canvas').getAttribute('data-source-time') ?? -1)
+    const time = Number(await page.locator('.cinematic-canvas').getAttribute('data-source-time') ?? -1)
     return time >= start && time <= end
   }).toBe(true)
 }
@@ -38,9 +38,9 @@ export async function withinViewport(page: Page) {
 
 export async function expectFullscreen(page: Page) {
   const viewport = page.viewportSize()!
-  await expect(page.locator('canvas')).toBeVisible()
-  await expect.poll(() => page.locator('canvas').boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
-  const canvas = await page.locator('canvas').evaluate((element: HTMLCanvasElement) => ({
+  await expect(page.locator('.cinematic-canvas')).toBeVisible()
+  await expect.poll(() => page.locator('.cinematic-canvas').boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
+  const canvas = await page.locator('.cinematic-canvas').evaluate((element: HTMLCanvasElement) => ({
     width: element.width, height: element.height,
   }))
   expect(Math.abs(canvas.width / canvas.height - viewport.width / viewport.height)).toBeLessThan(0.005)

@@ -1,4 +1,4 @@
-﻿import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -23,6 +23,7 @@ export function useSectionTransitions() {
         }})
         switch (section.id) {
           case 'arsenal':
+            tl.to(previous, { '--identity-light': 0 }, 0)
             tl.from(layer, { scaleX: 0 }, 0).from(section.querySelector('.ex-background'), { opacity: 0 }, 0)
             break
           case 'creations':

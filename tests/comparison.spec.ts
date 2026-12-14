@@ -21,7 +21,7 @@ test('full and adaptive footage use the same scroll position and preserve nearby
     try {
       await page.goto(`${baseURL}/?sequence=${sequence}`)
       await ready(page)
-      const canvas = page.locator('canvas')
+      const canvas = page.locator('.cinematic-canvas')
       for (const point of ruler) {
         await seek(page, point.progress)
         await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-source-time')) - point.time)).toBeLessThan(0.08)

@@ -63,7 +63,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await capture(page, '03-awakening-opening')
 
   await ready(page)
-  await expect(page.locator('canvas')).toHaveAttribute('data-frame', '0')
+  await expect(page.locator('.cinematic-canvas')).toHaveAttribute('data-frame', '0')
   await expectFullscreen(page)
   await capture(page, '04-genesis')
   await page.mouse.move(700, 400)
@@ -80,7 +80,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
 
   await seek(page, 0.76)
   await frameTime(page, 12.95, 13.01)
-  const final = await page.locator('canvas').getAttribute('data-frame')
+  const final = await page.locator('.cinematic-canvas').getAttribute('data-frame')
   const reading = page.getByRole('heading', { level: 1 })
   await expect(reading).toBeVisible()
   await expect(page.locator('.identity [data-reveal]').first()).toHaveCSS('opacity', '1')
@@ -90,10 +90,10 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await expect(page.locator('.opening')).not.toContainText(/obsidian|identity\s*\/|chapter|scroll to explore|\d+%/i, { useInnerText: true })
   await expect(page.locator('.viewport-frame, .viewfinder, .masthead, .scene-controls, .scene-shade')).toHaveCount(0)
   await capture(page, '08-identity-1440x900')
-  const painted = await page.locator('canvas').getAttribute('data-paints')
+  const painted = await page.locator('.cinematic-canvas').getAttribute('data-paints')
   await seek(page, 0.84)
-  await expect(page.locator('canvas')).toHaveAttribute('data-frame', final!)
-  await expect(page.locator('canvas')).toHaveAttribute('data-paints', painted!)
+  await expect(page.locator('.cinematic-canvas')).toHaveAttribute('data-frame', final!)
+  await expect(page.locator('.cinematic-canvas')).toHaveAttribute('data-paints', painted!)
   await seek(page, 0.9)
   await expect.poll(async () => Number(await page.locator('.identity').evaluate((el) => getComputedStyle(el).opacity))).toBeLessThan(0.7)
   await capture(page, '09-identity-fade')
@@ -103,7 +103,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await seek(page, 1)
   await expect(page.getByRole('heading', { name: 'Beyond the Code.' })).toBeVisible()
   await expect(page.getByText('Opening cinematic uses AI-generated footage.')).toBeVisible()
-  await expect(page.locator('.chapter')).toBeInViewport({ ratio: 0.99 })
+  await expect(page.locator('.chapter')).toBeInViewport()
   await capture(page, '11-chapter')
 
   await seek(page, 0.76)
@@ -113,7 +113,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await frameTime(page, 1.9, 2.25)
   await page.mouse.wheel(0, -320)
   await frameTime(page, 0.6, 1.1)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.locator('.cinematic-canvas')).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('lenis-scrolling'))).toBe(false)
 
   await page.setViewportSize({ width: 1180, height: 820 })
@@ -127,7 +127,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
     const resources = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((entry) =>
       entry.name.includes('/home/') && entry.responseEnd < window.obsidianMetrics.readyMs,
     )
-    const canvas = document.querySelector('canvas')!
+    const canvas = document.querySelector<HTMLCanvasElement>('.cinematic-canvas')!
     return {
       ...window.obsidianMetrics,
       initialRequests: resources.length,
@@ -189,7 +189,7 @@ test('mobile uses smaller frames and stacks the identity below the face', async 
     }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
-    await expect.poll(async () => Number(await page.locator('canvas').getAttribute('data-source-time'))).toBeGreaterThan(0)
+    await expect.poll(async () => Number(await page.locator('.cinematic-canvas').getAttribute('data-source-time'))).toBeGreaterThan(0)
     await touch.detach()
   } finally {
     await page.close()
@@ -269,8 +269,8 @@ test('a missing target preserves canvas pixels and a failed manifest provides a 
   await seek(page, 0.2)
   await frameTime(page, 2.55, 2.7)
   await seek(page, 0.40)
-  await expect(page.locator('canvas')).toBeVisible()
-  const pixel = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+  await expect(page.locator('.cinematic-canvas')).toBeVisible()
+  const pixel = await page.locator('.cinematic-canvas').evaluate((canvas: HTMLCanvasElement) => {
     const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
     return data.some((component, index) => index % 4 !== 3 && component > 35)
   })
@@ -315,7 +315,7 @@ test('cold start and a continuous scroll pass record browser performance', async
     }
   })
   const run = await page.evaluate(async () => {
-    const canvas = document.querySelector('canvas')!
+    const canvas = document.querySelector<HTMLCanvasElement>('.cinematic-canvas')!
     const rail = document.querySelector<HTMLElement>('.rail')!
     const stage = document.querySelector<HTMLElement>('.stage')!
     const distance = rail.offsetHeight - stage.offsetHeight

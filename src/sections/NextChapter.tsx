@@ -1,17 +1,72 @@
-﻿import { ChapterHeading, Layers } from '../components/Chapter'
+import { useEffect, useRef, useState } from 'react'
+import { ChapterHeading, Layers } from '../components/Chapter'
+import LaserFlow from '../components/effects/LaserFlow/LaserFlow'
 import { profile } from '../config/portfolio'
+import '../styles/identity.css'
+
+const waterfall = {
+  beamPosition: .59, color: '#fc0e54', intensity: 1.8, beamWidth: 1.5,
+  flare: 1.5, spread: 1.5, spill: 1, fog: .2, dust: 2, streaks: 1.05,
+  dots: 1.05, pulse: 1.25, speed: 1.45, seed: 7, revealRadius: 390,
+  revealOpacity: .75, mouseInteraction: true, intro: true, theme: 'dark',
+} as const
 
 export function NextChapter({ onReplay }: { onReplay: () => void }) {
-  return <section className="chapter identity-cover" aria-labelledby="identity-heading" tabIndex={-1}>
+  const chapter = useRef<HTMLElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
+  const [entered, setEntered] = useState(false)
+  const [active, setActive] = useState(false)
+  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+  useEffect(() => {
+    const section = chapter.current!
+    const stage = document.querySelector('.rail .stage')!
+    const preference = matchMedia('(prefers-reduced-motion: reduce)')
+    let visible = false
+    const update = () => {
+      const ready = stage.getAttribute('data-phase') === 'ready'
+      const running = visible && ready && !document.hidden && !preference.matches
+      setReduced(preference.matches)
+      setActive(running)
+      if (running) setEntered(true)
+    }
+    const intersection = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting && entry.intersectionRect.height > 0
+      update()
+    }, { threshold: [0, .01] })
+    intersection.observe(section)
+    const introduction = new MutationObserver(update)
+    introduction.observe(stage, { attributes: true, attributeFilter: ['data-phase'] })
+    preference.addEventListener('change', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      intersection.disconnect()
+      introduction.disconnect()
+      preference.removeEventListener('change', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
+
+  return <section ref={chapter} className="chapter ex-chapter identity-spread" id="biography" aria-labelledby="identity-heading">
     <Layers />
-    <div className="cover-layout ex-content">
-      <div><ChapterHeading chapter="identity" /><p className="cover-signature">{profile.name}</p>
-        <p className="cover-role">{profile.role}</p>
-        <footer className="media-credit">Opening cinematic uses AI-generated footage.</footer>
+    {entered && !reduced && <div className="identity-laser-effect" data-active={active} aria-hidden="true">
+      <LaserFlow {...waterfall} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
+    </div>}
+    <div className="ex-content identity-laser-surface" ref={surface}>
+      <div className="identity-masthead">
+        <div><ChapterHeading chapter="identity" /><p className="cover-signature">{profile.name}</p>
+          <p className="cover-role">{profile.role}</p></div>
+        <div className="identity-monogram" aria-hidden="true"><i>p</i><i>s</i><i>r</i></div>
       </div>
-      <div className="portrait-niche" aria-hidden="true"><i>p</i><i>s</i><i>r</i></div>
+      <div className="bio-layout">
+        <div><h3>{profile.identity}</h3><dl>{profile.details.map(([label, value]) =>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>
+        <div className="bio-copy">{profile.bio.map(p => <p key={p}>{p}</p>)}<p className="closing">{profile.closing}</p></div>
+      </div>
+      <footer className="identity-footer">
+        <small className="media-credit">Opening cinematic uses AI-generated footage.</small>
+        <button className="chapter-return" onClick={onReplay}>Return to start</button>
+      </footer>
     </div>
-    <button className="chapter-return" onClick={onReplay}>Return to start</button>
-    <div className="ex-transition" aria-hidden="true" />
   </section>
 }

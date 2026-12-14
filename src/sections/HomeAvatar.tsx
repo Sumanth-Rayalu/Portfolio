@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { mountIntroduction } from '../engine/introduction'
 import { Awakening } from '../components/Awakening'
 import { Identity } from '../components/Identity'
@@ -7,7 +7,6 @@ import { mobileQuery, reducedQuery } from '../config/cinematic'
 import { content } from '../config/content'
 import { mountScene, poster } from '../engine/scene'
 import type { Destination } from '../engine/scene'
-import { NextChapter } from './NextChapter'
 
 function useMedia(query: string) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
@@ -21,7 +20,7 @@ function useMedia(query: string) {
   return matches
 }
 
-export function HomeAvatar() {
+export function HomeAvatar({ replayRef }: { replayRef: Ref<() => void> }) {
   const rail = useRef<HTMLDivElement>(null)
   const intro = useRef<ReturnType<typeof mountIntroduction>>(null)
   const scene = useRef<ReturnType<typeof mountScene>>(null)
@@ -47,6 +46,8 @@ export function HomeAvatar() {
 
   const go = (destination: Destination) => scene.current?.navigate(destination)
 
+  useImperativeHandle(replayRef, () => () => scene.current?.navigate('opening'), [])
+
   return (
     <div id="arrival" className="rail" ref={rail}>
       <div className="stage" data-phase="loading">
@@ -62,7 +63,6 @@ export function HomeAvatar() {
           <Awakening />
           <Loading />
         </section>
-        <NextChapter onReplay={() => go('opening')} />
       </div>
     </div>
   )
