@@ -4,7 +4,7 @@ const compare = process.env.PSR_COMPARE === '1'
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: compare ? 'comparison.spec.ts' : 'obsidian.spec.ts',
+  testMatch: compare ? 'comparison.spec.ts' : ['obsidian.spec.ts', 'portfolio.spec.ts'],
   timeout: 45_000,
   expect: { timeout: 8_000 },
   workers: 1,

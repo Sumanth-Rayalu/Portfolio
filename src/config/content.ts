@@ -6,5 +6,4 @@ export const content = {
     headline: ['ENGINEER.', 'CREATOR.', 'VISIONARY.'],
     description: 'Building intelligent systems at the intersection of technology, creativity and ambition.',
   },
-  next: { title: 'THE NEXT DIMENSION', description: 'More to be revealed.' },
 }

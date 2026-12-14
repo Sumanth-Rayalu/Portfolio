@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Awakening } from '../components/Awakening'
 import { Identity } from '../components/Identity'
 import { Loading } from '../components/Loading'
@@ -21,7 +21,7 @@ function useMedia(query: string) {
 }
 
 export function HomeAvatar() {
-  const rail = useRef<HTMLElement>(null)
+  const rail = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof mountScene>>(null)
   const mobile = useMedia(mobileQuery)
   const reduced = useMedia(reducedQuery)
@@ -39,10 +39,11 @@ export function HomeAvatar() {
   const go = (destination: Destination) => scene.current?.navigate(destination)
 
   return (
-    <main className="rail" ref={rail}>
+    <div id="arrival" className="rail" ref={rail}>
       <div className="stage" data-phase="loading">
         <button className="skip visually-hidden" onClick={() => go('identity')}>Skip intro</button>
-        <div className="opening">
+        <section aria-label="The Arrival" className="opening">
+          <div className="ex-effects" aria-hidden="true" />
           <img className="scene-poster" src={poster(reduced ? 'final' : 'opening', mobile)} alt="" fetchPriority="high"
             onError={(event) => { event.currentTarget.dataset.failed = '' }}
             onLoad={(event) => { delete event.currentTarget.dataset.failed }} />
@@ -51,9 +52,9 @@ export function HomeAvatar() {
           <Identity />
           <Awakening />
           <Loading />
-        </div>
+        </section>
         <NextChapter onReplay={() => go('opening')} />
       </div>
-    </main>
+    </div>
   )
 }

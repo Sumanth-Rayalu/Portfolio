@@ -101,7 +101,7 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await expect.poll(async () => (await page.locator('.chapter').boundingBox())!.y).toBeLessThan(600)
   await capture(page, '10-chapter-overlap')
   await seek(page, 1)
-  await expect(page.getByRole('heading', { name: 'The next dimension' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Beyond the Code.' })).toBeVisible()
   await expect(page.getByText('Opening cinematic uses AI-generated footage.')).toBeVisible()
   await expect(page.locator('.chapter')).toBeInViewport({ ratio: 0.99 })
   await capture(page, '11-chapter')
@@ -201,7 +201,7 @@ test('reduced motion shows a static portrait and makes the copy reachable by key
   const frames: string[] = []
   page.on('request', (request) => { if (request.url().includes('/frame_')) frames.push(request.url()) })
   await page.goto('/')
-  await expect(page.locator('main')).toHaveAttribute('data-mode', 'static')
+  await expect(page.locator('.rail')).toHaveAttribute('data-mode', 'static')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Skip intro' })).toBeFocused()
   await page.keyboard.press('Enter')
@@ -280,7 +280,7 @@ test('a missing target preserves canvas pixels and a failed manifest provides a 
 
   await page.route('**/home/manifest.json', (route) => route.abort('failed'))
   await page.reload()
-  await expect(page.locator('main')).toHaveAttribute('data-mode', 'static')
+  await expect(page.locator('.rail')).toHaveAttribute('data-mode', 'static')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.locator('.scene-poster')).toHaveAttribute('src', /final-desktop/)
 })
@@ -293,9 +293,9 @@ test('unavailable Canvas 2D still exposes the introduction and next chapter', as
     } as typeof original
   })
   await page.goto('/')
-  await expect(page.locator('main')).toHaveAttribute('data-mode', 'static')
+  await expect(page.locator('.rail')).toHaveAttribute('data-mode', 'static')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Beyond the Code.' })).toBeVisible()
 })
 
 test('cold start and a continuous scroll pass record browser performance', async ({ page }) => {

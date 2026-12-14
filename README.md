@@ -1,6 +1,6 @@
 # PSR–ARISE V2 / OBSIDIAN
 
-A cinematic portfolio opening for P. Sumanth Rayalu. A loading screen and Gothic doors reveal the original footage as a full-bleed background. Scrolling moves through the footage in either direction, holds the final portrait behind the introduction, and brings a second chapter up over the scene.
+A seven-chapter cinematic portfolio for P. Sumanth Rayalu. A loading screen and Gothic doors reveal the original footage as a full-bleed background. Scrolling moves through the footage in either direction, holds the final portrait behind the introduction, and brings a second chapter up over the scene.
 
 ## Run locally
 
@@ -53,7 +53,7 @@ The scroll distance is 445 small viewport heights on desktop and 405 on mobile. 
 - Edit names, role, copy, and chapter text in [content.ts](src/config/content.ts). The identity remains selectable HTML.
 - Edit the OBSIDIAN palette and fonts in [tokens.css](src/styles/tokens.css). The palette uses obsidian black and graphite as the background, burgundy and crimson for accents, and silver for text. A new theme can provide its own tokens, asset root, and awakening component.
 - Replace the door scene through [Awakening.tsx](src/components/Awakening.tsx) and its corresponding choreography in [scene.ts](src/engine/scene.ts). The opening frame stays behind it during the reveal.
-- Replace the placeholder in [NextChapter.tsx](src/sections/NextChapter.tsx) or mount later sections after the sticky rail. Frame selection, decoding, and drawing are independent of chapter content.
+- Edit exhibition content in [portfolio.ts](src/config/portfolio.ts). The Identity cover rises inside the sticky rail, and the biography and remaining chapters follow in document flow. See [PROGRESS.md](PROGRESS.md) for the exhibition architecture and current verification.
 
 ## Runtime performance
 
@@ -85,4 +85,4 @@ Open the same local URL with `?sequence=full` and `?sequence=adaptive`. Both var
 
 ## Known limitations
 
-The doors are a provisional CSS treatment. The asset includes a baked-in mark in the lower right, retained from the original footage. Departure preserves the final portrait and uses a chapter overlap. The quieter parts of an adaptive sequence have fewer possible stopped positions than the full-rate sequence. The introduction and chapter-two placeholder use the provided provisional copy.
+The doors are a provisional CSS treatment. The asset includes a baked-in mark in the lower right, retained from the original footage. Departure preserves the final portrait and uses a chapter overlap. The quieter parts of an adaptive sequence have fewer possible stopped positions than the full-rate sequence. The exhibition uses the supplied biography, projects and academic history.
