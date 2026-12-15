@@ -1,0 +1,110 @@
+﻿#arsenal {
+  --spread: #0a0a0a;
+}
+#arsenal > .ex-content {
+  min-height: 100svh;
+  display: grid;
+  align-content: space-between;
+  padding: clamp(28px, 4vw, 72px);
+}
+#arsenal .chapter-heading {
+  display: block;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  text-align: right;
+  justify-self: end;
+  max-width: 60%;
+}
+#arsenal .chapter-label {
+  justify-content: flex-end;
+}
+#arsenal h2 {
+  font-size: clamp(2.4rem, 5vw, 6rem);
+}
+.glass-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+}
+.glass-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.glass-controls nav {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.glass-controls button,
+.domain-panel button {
+  color: #dad5db;
+  background: #100d11;
+  border: 1px solid #555057;
+  padding: 0.65em 0.85em;
+  cursor: pointer;
+  font-family: var(--mono);
+}
+.glass-caption {
+  position: absolute;
+  inset: auto 0 clamp(28px, 4vw, 72px);
+  color: #efe5ed;
+  text-align: center;
+}
+.domain-panel {
+  margin: auto 6vw auto auto;
+  background: rgb(20 15 23 / 96%);
+  color: #eee;
+  width: min(480px, 88vw);
+  padding: 2rem;
+  border: 1px solid #655366;
+  border-radius: 14px;
+  max-height: 80svh;
+}
+.domain-panel::backdrop {
+  background: rgb(9 5 10 / 30%);
+}
+.domain-panel button {
+  float: right;
+  margin-left: 1rem;
+}
+.domain-panel ul {
+  clear: both;
+  padding-top: 1rem;
+  columns: 2 145px;
+}
+.domain-panel li {
+  break-inside: avoid;
+  padding: 0.28em 0;
+}
+@media (max-width: 600px) {
+  .glass-controls button {
+    padding: 0.6em;
+  }
+  .domain-panel {
+    margin: auto auto 3vh;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .domain-panel[open] {
+    animation: domain-open 0.25s ease-out both;
+  }
+  .domain-panel[open] li {
+    animation: domain-open 0.35s ease-out both;
+    animation-delay: var(--arrival);
+  }
+  @keyframes domain-open {
+    from {
+      opacity: 0;
+      transform: translateY(0.45rem);
+    }
+  }
+}

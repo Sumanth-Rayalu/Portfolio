@@ -5,7 +5,7 @@ import { profile } from '../config/portfolio'
 import '../styles/identity.css'
 
 const waterfall = {
-  beamPosition: .59, color: '#fc0e54', intensity: 1.8, beamWidth: 1.5,
+  beamPosition: .60, color: '#fc0e54', intensity: 1.8, beamWidth: 1.5,
   flare: 1.5, spread: 1.5, spill: 1, fog: .2, dust: 2, streaks: 1.05,
   dots: 1.05, pulse: 1.25, speed: 1.45, seed: 7, revealRadius: 390,
   revealOpacity: .75, mouseInteraction: true, intro: true, theme: 'dark',
@@ -15,6 +15,7 @@ export function NextChapter({ onReplay }: { onReplay: () => void }) {
   const chapter = useRef<HTMLElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const [entered, setEntered] = useState(false)
+  const [playIntro, setPlayIntro] = useState(true)
   const [active, setActive] = useState(false)
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 
@@ -23,12 +24,14 @@ export function NextChapter({ onReplay }: { onReplay: () => void }) {
     const stage = document.querySelector('.rail .stage')!
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
     let visible = false
+    let activated = false
     const update = () => {
       const ready = stage.getAttribute('data-phase') === 'ready'
       const running = visible && ready && !document.hidden && !preference.matches
       setReduced(preference.matches)
       setActive(running)
-      if (running) setEntered(true)
+      if (running) { activated = true; setEntered(true) }
+      if (activated && preference.matches) setPlayIntro(false)
     }
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting && entry.intersectionRect.height > 0
@@ -50,13 +53,13 @@ export function NextChapter({ onReplay }: { onReplay: () => void }) {
   return <section ref={chapter} className="chapter ex-chapter identity-spread" id="biography" aria-labelledby="identity-heading">
     <Layers />
     {entered && !reduced && <div className="identity-laser-effect" data-active={active} aria-hidden="true">
-      <LaserFlow {...waterfall} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
+      <LaserFlow {...waterfall} intro={playIntro} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
     </div>}
     <div className="ex-content identity-laser-surface" ref={surface}>
       <div className="identity-masthead">
         <div><ChapterHeading chapter="identity" /><p className="cover-signature">{profile.name}</p>
           <p className="cover-role">{profile.role}</p></div>
-        <div className="identity-monogram" aria-hidden="true"><i>p</i><i>s</i><i>r</i></div>
+        <div data-entered={entered} className="identity-monogram" aria-hidden="true">PSR</div>
       </div>
       <div className="bio-layout">
         <div><h3>{profile.identity}</h3><dl>{profile.details.map(([label, value]) =>

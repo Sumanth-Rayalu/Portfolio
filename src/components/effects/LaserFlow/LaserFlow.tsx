@@ -289,9 +289,12 @@ void main() {
   float haloL = exp(-length(p - vec2(sl + 0.3 * radius, sy + 0.3 * radius)) / 40.0) * sqrt(strengthL);
   vec3 glowR;
   vec3 glowL;
-  col += spill(sd, fallY, strengthR, uPour.y, t, glowR) * rightHalf;
+  // Normalize only downward travel. Keep the original corner, horizontal reach and beam scale.
+  float rightFall = fallY * 165.0 / max(165.0, sb - sy);
+  float rightCurtain = rightHalf * (1.0 - smoothstep(sb - .07 * (sb - sy), sb, p.y));
+  col += spill(sd, rightFall, strengthR, uPour.y, t, glowR) * rightCurtain;
   col += spill(sd, fallY, strengthL, uPour.x, t, glowL) * (1.0 - rightHalf);
-  col += easeLight(glowR * rightHalf + NAVY * 0.9 * haloR, uPour.w);
+  col += easeLight(glowR * rightCurtain + NAVY * 0.9 * haloR, uPour.w);
   col += easeLight(glowL * (1.0 - rightHalf) + NAVY * 0.9 * haloL, uPour.z);
 
   vec2 toLens = frag - uLens.xy;
@@ -741,7 +744,8 @@ export const LaserFlow = ({
       const s = settingsRef.current;
       resolveColor(s);
       const { width, height } = state;
-      const scale = Math.max(0.2, Math.min(width / 585, height / 507));
+      const beamTravelHeight = Math.min(height, window.innerHeight);
+      const scale = Math.max(0.2, Math.min(width / 585, beamTravelHeight / 507));
       let surface = measure(s, width, height);
       let beamX = s.beamPosition * width;
       if (surface.real) {
@@ -752,11 +756,11 @@ export const LaserFlow = ({
           surface = { left: -width * 2, top: height, right: width * 3, bottom: height * 3, radius: 0, real: false };
         }
       }
-      const startY = -0.15 * height;
-      const span = surface.top - startY + 0.3 * height;
+      const startY = -0.15 * beamTravelHeight;
+      const span = surface.top - startY + 0.3 * beamTravelHeight;
       const it = state.introTime;
       const settled = it >= INTRO_END;
-      const front = settled ? surface.top + 0.3 * height : startY + span * Math.pow(clamp(it / INTRO_DROP, 0, 1), 1.3);
+      const front = settled ? surface.top + 0.3 * beamTravelHeight : startY + span * Math.pow(clamp(it / INTRO_DROP, 0, 1), 1.3);
       const impact = INTRO_DROP * Math.pow(Math.max(0, surface.top - startY) / span, 1 / 1.3);
       const tau = it - impact;
       const bloom = settled ? 1 : tau <= 0 ? 0 : spring(tau);

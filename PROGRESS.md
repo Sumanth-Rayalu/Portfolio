@@ -62,7 +62,7 @@ The pre-change checkpoint is `identity-waterfall-baseline-87f546e`. The Identity
 
 The supplied WebGL2 renderer lives in `src/components/effects/LaserFlow/`. A lint annotation is the only renderer file change. Its stylesheet and shaders match the supplied files. The entire surface is passed to `surfaceRef`, so the shader receives its actual bounds and corner radius. The effect viewport keeps space for the descending beam and spill. The canvas renders at up to 1× on desktop and 0.85× for coarse-pointer devices, subject to the renderer’s internal size cap.
 
-The exact preset is Waterfall with #fc0e54, beam position 0.59, intensity 1.8, width 1.5, flare 1.5, spread 1.5, spill 1, fog 0.2, dust 2, streaks 1.05, dots 1.05, pulse 1.25, speed 1.45 and seed 7. The reveal radius is 390 px and its opacity is 0.75. Mouse interaction and the shader intro are enabled, and the theme is dark. The optional reveal image is unset because there is no approved texture.
+The exact preset is Waterfall with #fc0e54, beam position 0.60, intensity 1.8, width 1.5, flare 1.5, spread 1.5, spill 1, fog 0.2, dust 2, streaks 1.05, dots 1.05, pulse 1.25, speed 1.45 and seed 7. The reveal radius is 390 px and its opacity is 0.75. Mouse interaction and the shader intro are enabled, and the theme is dark. The optional reveal image is unset because there is no approved texture.
 
 The existing GSAP handoff maps the shared section’s top to the original rise curve. The section then continues in document flow and expands with its content. Chapter visibility and cinematic readiness gate the first renderer mount. Its own WebGL lifecycle suspends work when the canvas is offscreen or the tab is hidden. Reverse scrolling reuses the instance. The Arsenal handoff fades the effect, and reduced motion or WebGL2 failure leaves the static surface readable.
 
@@ -71,3 +71,11 @@ The visual reference uses a shorter surface with a larger right gutter and a rev
 The local Chrome capture used an RTX 4050 through ANGLE. Median animation frame intervals were about 7 ms, with p95 of 7.2 ms at 1440 × 900 and 7.1 ms at an emulated 390 × 844. The measured boxes were 1231 × 1179 px and 324 × 1708 px respectively. The backing canvases were 1440 × 900 and 332 × 717. The visual checks included the original pointer lens responding to mouse movement and canvas removal when reduced motion was enabled.
 
 Verified ESLint, strict TypeScript, production build, nine unit tests, asset validation and the full-rate versus adaptive cinematic comparison. The 25 Chrome production cases passed across the suite and two targeted loader reruns. The desktop loader assertion now checks the recorded phase order so a slow screenshot cannot miss the brief closed-door state. The tablet retry passed after a Playwright trace stream error. Responsive coverage included all five requested viewport sizes. WebGL2 fallback and reverse entry are covered by the dedicated Identity tests.
+
+## Identity impact and Arsenal Stream refinement
+
+The Identity surface begins 130vh below its chapter top, configurable through `--identity-surface-offset`. The first viewport shows the extended beam alone; the panel begins to enter in the second viewport and remains in normal flow until its complete content is revealed before Arsenal. The viewport-anchored beam origin and measured `surfaceRef` keep the impact aligned to the panel's upper edge. Its beam center moves slightly right to 0.60; all other approved LaserFlow parameters remain unchanged.
+
+Arsenal's visible domain bar has been removed. The eight Stream coins remain the visible selectors, with the existing domain dialog and a visually hidden, keyboard-accessible set of eight controls. Domain names are shown only while a coin is hovered or its hidden control has keyboard focus.
+
+Verification and matched-state before/after captures are recorded under `artifacts/refinement/`. A second-viewport Identity capture shows the panel's entry after the beam-only first viewport. The responsive regression uses the existing 1920 × 1080, 1440 × 900, 1366 × 768, 768 × 1024 and 390 × 844 viewport matrix.
