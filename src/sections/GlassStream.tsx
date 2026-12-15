@@ -235,6 +235,34 @@ function Stream({ selected, onSelect, onHover }: Props) {
           t * c.spin) *
           (1 - focus),
       )
+      // Local flip angles overlay the procedural stream orientation.
+      const flip = g.userData.flip as
+        | { x: number; y: number; vx: number; vy: number; last: number }
+        | undefined
+      if (flip) {
+        const step = Math.min(dt, 0.035)
+        flip.x += flip.vx * step
+        flip.y += flip.vy * step
+        flip.vx *= Math.exp(-3.6 * step)
+        flip.vy *= Math.exp(-3.6 * step)
+        const turn = Math.PI * 2
+        if (Math.abs(flip.vx) < 1)
+          flip.x = T.MathUtils.damp(
+            flip.x,
+            Math.round(flip.x / turn) * turn,
+            4,
+            step,
+          )
+        if (Math.abs(flip.vy) < 1)
+          flip.y = T.MathUtils.damp(
+            flip.y,
+            Math.round(flip.y / turn) * turn,
+            4,
+            step,
+          )
+        g.rotateY(flip.y * (1 - focus))
+        g.rotateX(flip.x * (1 - focus))
+      }
       g.userData.recede = T.MathUtils.lerp(
         g.userData.recede ?? 0,
         selected !== null && !chosen ? 1 : 0,
@@ -262,6 +290,41 @@ function Stream({ selected, onSelect, onHover }: Props) {
             e.stopPropagation()
             hover.current = i
             onHover(i)
+          }}
+          onPointerMove={(event) => {
+            if (
+              !c.interactive ||
+              selected !== null ||
+              event.nativeEvent.pointerType !== 'mouse'
+            )
+              return
+            event.stopPropagation()
+            const group = groups.current[i]
+            if (!group) return
+            const { movementX, movementY, timeStamp } = event.nativeEvent
+            const flip = (group.userData.flip ??= {
+              x: 0,
+              y: 0,
+              vx: 0,
+              vy: 0,
+              last: 0,
+            })
+            const elapsed = T.MathUtils.clamp(
+              (timeStamp - flip.last) / 1000,
+              0.008,
+              0.04,
+            )
+            flip.last = timeStamp
+            flip.vy = T.MathUtils.clamp(
+              flip.vy + (movementX * 0.0019) / elapsed,
+              -38,
+              38,
+            )
+            flip.vx = T.MathUtils.clamp(
+              flip.vx + (movementY * 0.0019) / elapsed,
+              -38,
+              38,
+            )
           }}
           onPointerOut={() => {
             hover.current = null
