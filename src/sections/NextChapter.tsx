@@ -11,11 +11,22 @@ const waterfall = {
   revealOpacity: .75, mouseInteraction: true, intro: true, theme: 'dark',
 } as const
 
-export function NextChapter({ onReplay }: { onReplay: () => void }) {
+export function NextChapter({
+  onReplay,
+  introStartedAt,
+  introComplete,
+  onIntroStart,
+  onIntroComplete,
+}: {
+  onReplay: () => void
+  introStartedAt: number | null
+  introComplete: boolean
+  onIntroStart: () => void
+  onIntroComplete: () => void
+}) {
   const chapter = useRef<HTMLElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const [entered, setEntered] = useState(false)
-  const [playIntro, setPlayIntro] = useState(true)
   const [active, setActive] = useState(false)
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 
@@ -30,8 +41,8 @@ export function NextChapter({ onReplay }: { onReplay: () => void }) {
       const running = visible && ready && !document.hidden && !preference.matches
       setReduced(preference.matches)
       setActive(running)
-      if (running) { activated = true; setEntered(true) }
-      if (activated && preference.matches) setPlayIntro(false)
+      if (running) { activated = true; setEntered(true); onIntroStart() }
+      if (activated && preference.matches) onIntroComplete()
     }
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting && entry.intersectionRect.height > 0
@@ -48,12 +59,12 @@ export function NextChapter({ onReplay }: { onReplay: () => void }) {
       preference.removeEventListener('change', update)
       document.removeEventListener('visibilitychange', update)
     }
-  }, [])
+  }, [onIntroComplete, onIntroStart])
 
   return <section ref={chapter} className="chapter ex-chapter identity-spread" id="biography" aria-labelledby="identity-heading">
     <Layers />
     {entered && !reduced && <div className="identity-laser-effect" data-active={active} aria-hidden="true">
-      <LaserFlow {...waterfall} intro={playIntro} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
+      <LaserFlow {...waterfall} intro={!introComplete} introStartedAt={introStartedAt} onIntroComplete={onIntroComplete} surfaceRef={surface} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
     </div>}
     <div className="ex-content identity-laser-surface" ref={surface}>
       <div className="identity-masthead">

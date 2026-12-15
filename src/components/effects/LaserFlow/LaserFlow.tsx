@@ -6,6 +6,8 @@ import './LaserFlow.css';
 
 export interface LaserFlowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'color'> {
   surfaceRef?: RefObject<HTMLElement | null>;
+  introStartedAt?: number | null;
+  onIntroComplete?: () => void;
   beamPosition?: number;
   surfaceLevel?: number;
   color?: string;
@@ -33,6 +35,8 @@ export interface LaserFlowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'co
 
 type Settings = {
   surfaceRef?: RefObject<HTMLElement | null>;
+  introStartedAt?: number | null;
+  onIntroComplete?: () => void;
   beamPosition: number;
   surfaceLevel: number;
   color: string;
@@ -230,7 +234,7 @@ void main() {
   float breathe = 1.0 + uExtra.x * (0.12 * sin(t * 1.5708) + 0.08 * (noise(vec2(t * 0.5, 3.0)) - 0.5));
 
   float front = uIntro.x / uScale;
-  float drop = smoothstep(front + 10.0, front - 110.0, p.y);
+  float drop = 1.0 - smoothstep(front - 110.0, front + 10.0, p.y);
   float falling = 1.0 - smoothstep(sy - 24.0, sy, front);
   float top = mix(0.3, 1.0, smoothstep(0.0, 0.3 * sy, p.y));
   float beamCore = 24.0 * exp(-adx / (2.0 * beamWidth));
@@ -310,7 +314,7 @@ void main() {
     float density = smoothstep(0.5, 0.78, cloud);
     float lit = exp(-adx / 50.0);
     float fogMask = smoothstep(-2.0, 20.0, h);
-    float reached = smoothstep(front + 80.0, front - 40.0, p.y);
+    float reached = 1.0 - smoothstep(front - 40.0, front + 80.0, p.y);
     vec3 fog = (HAZE * 0.45 + BEAM * 6.0 * lit * reached) * density * envelope * fogMask;
     float surfaceLit = exp(-adx / (layerLen * 1.3)) * exp(-outline / 28.0) * hugWide * flowMask * washMask * min(bloom, 1.0);
     fog += sideK * 2.2 * surfaceLit * (smoothstep(0.38, 0.72, cloud) - 0.35) * fogMask;
@@ -485,6 +489,8 @@ const locate = (gl: WebGL2RenderingContext, program: WebGLProgram, names: string
 
 export const LaserFlow = ({
   surfaceRef,
+  introStartedAt,
+  onIntroComplete,
   beamPosition = 0.6,
   surfaceLevel = 1,
   color = '#3847ff',
@@ -516,6 +522,8 @@ export const LaserFlow = ({
   const releaseRef = useRef(0);
   const settings: Settings = {
     surfaceRef,
+    introStartedAt,
+    onIntroComplete,
     beamPosition: clamp(beamPosition, 0, 1),
     surfaceLevel: clamp(surfaceLevel, 0, 1),
     color: String(color),
@@ -620,6 +628,9 @@ export const LaserFlow = ({
     const state = {
       time: 0,
       introTime: settingsRef.current.intro && !reduce ? 0 : INTRO_END,
+      animationStartedAt: null as number | null,
+      introStartedAt: settingsRef.current.introStartedAt ?? null,
+      introCompleteNotified: !settingsRef.current.intro || reduce,
       width: 1,
       height: 1,
       ratio: 1,
@@ -847,10 +858,25 @@ export const LaserFlow = ({
       const s = settingsRef.current;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
-      const moving = !s.paused && !reduce;
-      if (moving) state.time += dt * s.speed;
+      if (s.introStartedAt !== null && s.introStartedAt !== undefined) {
+        state.animationStartedAt = s.introStartedAt;
+      }
+      if (state.animationStartedAt === null) state.animationStartedAt = now;
+      state.time = ((now - state.animationStartedAt) / 1000) * s.speed;
+      if (!s.intro && !state.introCompleteNotified) {
+        state.introTime = INTRO_END;
+        state.introCompleteNotified = true;
+        s.onIntroComplete?.();
+      } else if (!state.introCompleteNotified) {
+        if (s.introStartedAt !== null && s.introStartedAt !== undefined) state.introStartedAt = s.introStartedAt;
+        if (state.introStartedAt === null) state.introStartedAt = now;
+        state.introTime = Math.min(INTRO_END, (now - state.introStartedAt) / 1000);
+        if (state.introTime >= INTRO_END) {
+          state.introCompleteNotified = true;
+          s.onIntroComplete?.();
+        }
+      }
       const introducing = state.introTime < INTRO_END;
-      if (introducing) state.introTime = Math.min(INTRO_END, state.introTime + dt);
 
       const { pointer, lens } = state;
       const active = s.mouseInteraction && pointer.inside && !reduce;
@@ -875,7 +901,7 @@ export const LaserFlow = ({
       const settling =
         Math.abs(state.lens.strength - (s.mouseInteraction && state.pointer.inside ? 1 : 0)) > 0.002 ||
         Math.hypot(state.lens.vx, state.lens.vy) > 0.5;
-      if (moving || introducing || settling) raf = requestAnimationFrame(frame);
+      if (!s.paused || introducing || settling) raf = requestAnimationFrame(frame);
       else last = 0;
     };
 
@@ -917,15 +943,6 @@ export const LaserFlow = ({
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
 
-    const release = () => {
-      if (gl.isContextLost()) return;
-      if (!ready && !linked()) {
-        requestAnimationFrame(release);
-        return;
-      }
-      gl.deleteProgram(program);
-    };
-
     const dispose = () => {
       if (!alive) return;
       alive = false;
@@ -939,7 +956,7 @@ export const LaserFlow = ({
       gl.deleteTexture(revealTexture);
       gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);
-      release();
+      if (!gl.isContextLost()) gl.deleteProgram(program);
     };
 
     wakeRef.current = () => {

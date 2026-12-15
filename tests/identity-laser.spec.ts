@@ -127,52 +127,123 @@ test('Identity reveals the laser first, then the full surface across supported v
   }
 })
 
-test('original intro settles once and the full-height spill keeps drawing for two minutes',async({page})=>{
-  test.setTimeout(175_000)
-  await page.addInitScript(()=>{
-    const glType=WebGL2RenderingContext.prototype
-    const draw=glType.drawArrays
-    glType.drawArrays=function(...args){
-      draw.apply(this,args)
-      if(!(this.canvas instanceof HTMLCanvasElement)||!this.canvas.matches('.laser-flow-canvas'))return
-      const program=this.getParameter(this.CURRENT_PROGRAM)
-      if(!program||!window.document.documentElement.hasAttribute('data-sample-laser'))return
+test('Identity intro settles once and sustained energy remains visible for five minutes', async ({ page }) => {
+  test.setTimeout(390_000)
+  await page.addInitScript(() => {
+    const draw = WebGL2RenderingContext.prototype.drawArrays
+    WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+      draw.apply(this, args)
+      if (!(this.canvas instanceof HTMLCanvasElement) || !this.canvas.matches('.laser-flow-canvas')) return
+      if (!document.documentElement.hasAttribute('data-sample-laser')) return
+      const program = this.getParameter(this.CURRENT_PROGRAM)
+      if (!program) return
       document.documentElement.removeAttribute('data-sample-laser')
-      const read=(name:string)=>this.getUniform(program,this.getUniformLocation(program,name)!)
-      const rect=read('uSurface'),res=read('uResolution')
-      const x=Math.round((rect[2]+2)*this.drawingBufferWidth/res[0])
-      const y=Math.round(this.drawingBufferHeight*(1-(rect[1]+.9*(rect[3]-rect[1]))/res[1]))
-      const pixel=new Uint8Array(4)
-      this.readPixels(x,y,1,1,this.RGBA,this.UNSIGNED_BYTE,pixel)
-      this.canvas.dataset.sample=JSON.stringify([read('uTime'),read('uIntro')[1],pixel[0],read('uBeamX'),rect[1]])
+      const read = (name: string) => this.getUniform(program, this.getUniformLocation(program, name)!)
+      const surface = read('uSurface')
+      const resolution = read('uResolution')
+      const beamX = read('uBeamX')
+      const pixelAt = (x: number, y: number) => {
+        const pixel = new Uint8Array(4)
+        const px = Math.max(0, Math.min(this.drawingBufferWidth - 1, Math.round(x * this.drawingBufferWidth / resolution[0])))
+        const py = Math.max(0, Math.min(this.drawingBufferHeight - 1, Math.round(this.drawingBufferHeight * (1 - y / resolution[1]))))
+        this.readPixels(px, py, 1, 1, this.RGBA, this.UNSIGNED_BYTE, pixel)
+        return Array.from(pixel)
+      }
+      this.canvas.dataset.sample = JSON.stringify({
+        time: read('uTime'),
+        intro: Array.from(read('uIntro')),
+        beamX,
+        surface,
+        run: Array.from(read('uRun')),
+        pour: Array.from(read('uPour')),
+        pixels: [
+          pixelAt(beamX, surface[1] * 0.5),
+          pixelAt(beamX, surface[1] - 3),
+          pixelAt(beamX + 150, surface[1] - 3),
+          pixelAt(surface[2] + 2, surface[1] + 0.9 * (surface[3] - surface[1])),
+        ],
+      })
     }
   })
+  const readyForIdentity = async () => {
+    const stage = page.locator('.stage')
+    await stage.waitFor()
+    if (await stage.getAttribute('data-phase') !== 'ready') {
+      await page.locator('.skip').evaluate(element => (element as HTMLButtonElement).click())
+    }
+    await ready(page)
+  }
   await page.goto('/')
-  await ready(page)
-  await seek(page,1)
-  const sample=async()=>{
-    await page.evaluate(()=>document.documentElement.setAttribute('data-sample-laser',''))
-    await expect(page.locator('html')).not.toHaveAttribute('data-sample-laser','')
-    return JSON.parse((await page.locator('.laser-flow-canvas').getAttribute('data-sample'))!) as number[]
+  await readyForIdentity()
+  await seek(page, 1)
+  const canvas = page.locator('.laser-flow-canvas')
+  const sample = async () => {
+    await page.evaluate(() => document.documentElement.setAttribute('data-sample-laser', ''))
+    await expect(page.locator('html')).not.toHaveAttribute('data-sample-laser', '')
+    return JSON.parse((await canvas.getAttribute('data-sample'))!) as {
+      time: number
+      intro: number[]
+      beamX: number
+      surface: number[]
+      run: number[]
+      pour: number[]
+      pixels: number[][]
+    }
   }
-  const start=Date.now()
-  let previous=0
-  for(const seconds of [30,60,120]){
-    await page.waitForTimeout(Math.max(0,start+seconds*1000-Date.now()))
-    const [time,bloom,red]=await sample()
-    expect(time).toBeGreaterThan(previous)
-    expect(bloom).toBe(1)
-    expect(red).toBeGreaterThan(80)
-    previous=time
-    await page.screenshot({path:'artifacts/refinement/identity-'+seconds+'.png'})
+  const firstFrame = await sample()
+  expect(firstFrame.intro[0]).toBeLessThan(firstFrame.surface[1])
+  await page.screenshot({ path: 'artifacts/refinement/identity-intro-start.png' })
+  await expect.poll(async () => (await sample()).intro[1]).toBe(1)
+  const settled = await sample()
+  expect(settled.intro[1]).toBe(1)
+  expect(Math.abs(settled.beamX - 1440 * 0.6)).toBeLessThan(2)
+  expect(Math.abs(settled.surface[1] - 900 * 1.3)).toBeLessThan(2)
+  await page.locator('#biography').screenshot({ path: 'artifacts/refinement/identity-waterfall-start.png' })
+
+  const start = Date.now()
+  let previous = settled
+  for (const seconds of [60, 120, 180, 240, 300]) {
+    if (seconds === 120) {
+      await page.locator('#journey').evaluate(element => element.scrollIntoView())
+      await expect(page.locator('.identity-laser-effect')).toHaveAttribute('data-active', 'false')
+      await page.waitForTimeout(3000)
+      await seek(page, 1)
+      await expect(page.locator('.identity-laser-effect')).toHaveAttribute('data-active', 'true')
+      const resumed = await sample()
+      expect(resumed.time - previous.time).toBeGreaterThan(3.5)
+      expect(resumed.intro[1]).toBe(1)
+      previous = resumed
+    }
+    await page.waitForTimeout(Math.max(0, start + seconds * 1000 - Date.now()))
+    const current = await sample()
+    expect(current.time).toBeGreaterThan(previous.time)
+    expect(current.intro[1]).toBe(1)
+    expect(Math.abs(current.intro[0] - settled.intro[0])).toBeLessThan(0.01)
+    expect(current.pixels[0][0]).toBeGreaterThan(80)
+    expect(current.pixels[3][0]).toBeGreaterThan(80)
+    expect(current.pixels[1][0]).toBeGreaterThan(1)
+    expect(current.pixels[2][0]).toBeGreaterThan(1)
+    previous = current
+    if (seconds === 60) {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(canvas).toHaveCount(0)
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await expect(canvas).toHaveCount(1)
+      const remounted = await sample()
+      expect(remounted.intro[1]).toBe(1)
+      expect(remounted.time).toBeGreaterThan(previous.time)
+      previous = remounted
+    }
+    await page.screenshot({ path: `artifacts/refinement/identity-sustained-${seconds}s.png` })
+    if (seconds === 300) {
+      await page.locator('#biography').screenshot({ path: 'artifacts/refinement/identity-waterfall-5m.png' })
+    }
   }
-  await page.locator('#biography').screenshot({path:'artifacts/refinement/full-waterfall.png'})
-  await page.locator('#journey').evaluate(el=>el.scrollIntoView())
-  await seek(page,1)
-  const [time,bloom,red,beam,surfaceY]=await sample()
-  expect(time).toBeGreaterThanOrEqual(previous)
-  expect(bloom).toBe(1)
-  expect(red).toBeGreaterThan(80)
-  expect(Math.abs(beam - 1440 * .60)).toBeLessThan(2)
-  expect(Math.abs(surfaceY - 900 * 1.3)).toBeLessThan(2)
+
+  await page.reload()
+  await readyForIdentity()
+  await seek(page, 1)
+  const refreshed = await sample()
+  expect(refreshed.intro[1]).toBeLessThan(1)
+  expect(refreshed.intro[0]).toBeLessThan(refreshed.surface[1])
 })
