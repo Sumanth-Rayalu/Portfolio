@@ -22,6 +22,5 @@ export function Chapter({ chapter, children, background, effects }: {
   return <section id={chapter === 'identity' ? 'biography' : chapter} aria-labelledby={chapter + '-heading'} className={'ex-chapter ' + chapter + '-spread'}>
     <Layers background={background} effects={effects} />
     <div className="ex-content">{chapter !== 'identity' && <ChapterHeading chapter={chapter} />}{children}</div>
-    <div className="ex-transition" aria-hidden="true" />
   </section>
 }

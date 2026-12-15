@@ -228,30 +228,6 @@ export const projects: Project[] = [
     ]
   }
 ]
-export const milestones = [
-  {
-    "name": "GDG Hyderabad DevFest 2026",
-    "detail": "Participation in the developer community technology event held on October 24, 2026, at JRC Convention, Hyderabad."
-  },
-  {
-    "name": "AIVCS Package Publication",
-    "detail": "Publication of the custom AIVCS core package on PyPI."
-  },
-  {
-    "name": "Full-Stack Project Deployment",
-    "detail": "Deployment of the AIVCS web ecosystem using Vercel, Render and MongoDB Atlas."
-  },
-  {
-    "name": "Engineering Project Development",
-    "detail": "Experience developing software engineering and AI-based academic and personal projects."
-  }
-]
-export const education = {
-  degree: 'Bachelor of Technology', programme: 'Computer Science and Engineering',
-  institution, location,
-  start: '2023', end: '2027', status: 'Currently pursuing final year.',
-  subjects: ["Data Structures and Algorithms","Artificial Intelligence","Machine Learning","Computer Networks","Database Management Systems","Software Engineering","Cloud Computing","Web Technologies"]
-}
 export const contact = [
   {label: 'GitHub', href: 'https://github.com/Sumanth-Rayalu'},
   {label: 'LinkedIn', href: 'https://www.linkedin.com/in/pula-sumanth-rayalu/'}
@@ -260,7 +236,5 @@ export const chapters = {
   identity: ['02', 'The Identity', 'Beyond the Code.'],
   arsenal: ['03', 'The Arsenal', 'Tools of Creation.', 'The technologies behind my ideas.'],
   creations: ['04', 'The Creations', 'Ideas Made Real.', 'Selected engineering and creative experiments.'],
-  journey: ['05', 'The Journey', 'Built Through Learning.'],
-  milestones: ['06', 'The Milestones', 'Beyond the Classroom.'],
-  connection: ['07', 'The Connection', 'Great Things Begin With a Conversation.', 'Open to opportunities, collaborations and ambitious ideas.']
+  connection: ['05', 'The Connection', 'Great Things Begin With a Conversation.', 'Open to opportunities, collaborations and ambitious ideas.']
 } as const

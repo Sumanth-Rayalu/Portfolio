@@ -84,6 +84,12 @@ export function Creations() {
         0,
         Math.min(1, -bounds.top / Math.max(1, bounds.height - innerHeight)),
       )
+      const distance = bounds.bottom - innerHeight
+      const fade = Math.max(0, Math.min(1, 1 + distance / Math.max(1, innerHeight * .55)))
+      element.closest<HTMLElement>('.creations-spread')?.style.setProperty(
+        '--creations-visibility',
+        media.matches ? '1' : String(fade * fade * (3 - 2 * fade)),
+      )
       progress.current = ratio * (projects.length - 1)
       setCurrent(Math.round(progress.current))
     }
@@ -92,12 +98,14 @@ export function Creations() {
     window.addEventListener('resize', scroll)
     document.addEventListener('visibilitychange', sync)
     media.addEventListener('change', sync)
+    media.addEventListener('change', scroll)
     return () => {
       observer.disconnect()
       window.removeEventListener('scroll', scroll)
       window.removeEventListener('resize', scroll)
       document.removeEventListener('visibilitychange', sync)
       media.removeEventListener('change', sync)
+      media.removeEventListener('change', scroll)
     }
   }, [])
   useEffect(() => {

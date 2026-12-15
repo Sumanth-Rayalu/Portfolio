@@ -26,7 +26,7 @@ test('Waterfall enters with Identity and reuses the same renderer on reverse scr
   await expect(page.locator('.portrait-niche')).toHaveCount(0)
   await withinViewport(page)
   await canvas.evaluate(el => { (el as HTMLElement).dataset.testInstance = 'original' })
-  await page.locator('#journey').evaluate(el => el.scrollIntoView())
+  await page.locator('#connection').evaluate(el => el.scrollIntoView())
   await expect(effect).toHaveAttribute('data-active', 'false')
   await seek(page, 1)
   await expect(effect).toHaveAttribute('data-active', 'true')
@@ -204,7 +204,7 @@ test('Identity intro settles once and sustained energy remains visible for five 
   let previous = settled
   for (const seconds of [60, 120, 180, 240, 300]) {
     if (seconds === 120) {
-      await page.locator('#journey').evaluate(element => element.scrollIntoView())
+      await page.locator('#connection').evaluate(element => element.scrollIntoView())
       await expect(page.locator('.identity-laser-effect')).toHaveAttribute('data-active', 'false')
       await page.waitForTimeout(3000)
       await seek(page, 1)

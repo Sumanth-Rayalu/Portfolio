@@ -277,7 +277,6 @@ function Stream({ selected, onSelect, onHover }: Props) {
   })
   return (
     <>
-      <color attach="background" args={[c.background]} />
       <primitive object={environment} attach="environment" />
       {domains.map((d, i) => (
         <group
