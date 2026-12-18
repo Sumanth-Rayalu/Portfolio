@@ -30,7 +30,7 @@ export function IdentityPortrait() {
     {entered && !reduced && <HalftoneReveal src="/exhibition/identity-portrait.webp" fit="contain"
       mode="mono" shape="dot" inkColor="#D4D4D4" paperColor="#000000"
       accentColor="#E82323" cellSize={3} dotScale={1} contrast={1.05}
-      revealRadius={width * .3} softness={.65} linger={.4}
+      revealRadius={width * .39} softness={.65} linger={.4}
       intro wander={false} clickBurst={false} />}
   </div>
 }

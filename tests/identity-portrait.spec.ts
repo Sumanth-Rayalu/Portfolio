@@ -20,6 +20,9 @@ test('portrait reveals repeatedly, restores, and survives leaving Identity', asy
   await expect(page.locator('.global-glow-cursor')).toHaveCSS('pointer-events', 'none')
   const box = (await portrait.boundingBox())!
   const monogram = (await page.locator('.identity-monogram').boundingBox())!
+  expect(box.width).toBeCloseTo(page.viewportSize()!.height * .414, 0)
+  expect(box.width / box.height).toBeCloseTo(1122 / 1402, 2)
+  expect(await page.locator('.identity-monogram').evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(1440 * .08272, 1)
   expect(monogram.y).toBeGreaterThanOrEqual(box.y + box.height)
   expect(Math.abs(monogram.x + monogram.width / 2 - box.x - box.width / 2)).toBeLessThan(2)
   await page.screenshot({ path: 'artifacts/identity-portrait/desktop.png' })
@@ -47,8 +50,12 @@ test('portrait fits laptop, tablet and mobile, with touch and reduced motion', a
     await page.locator('.identity-portrait').scrollIntoViewIfNeeded()
     const box = (await page.locator('.identity-portrait').boundingBox())!
     const card = (await page.locator('.identity-laser-surface').boundingBox())!
+    const monogram = (await page.locator('.identity-monogram').boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(card.x)
     expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width)
+    expect(box.width / box.height).toBeCloseTo(1122 / 1402, 2)
+    expect(monogram.y).toBeGreaterThanOrEqual(box.y + box.height)
+    expect(Math.abs(monogram.x + monogram.width / 2 - box.x - box.width / 2)).toBeLessThan(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
   }
   await page.screenshot({ path: 'artifacts/identity-portrait/mobile.png', fullPage: false })
@@ -58,6 +65,64 @@ test('portrait fits laptop, tablet and mobile, with touch and reduced motion', a
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('.identity-portrait canvas')).toHaveCount(0)
   await expect(page.locator('.identity-portrait img')).toBeVisible()
+})
+
+test('portrait alone suppresses glow, trails and bursts across repeated entry and navigation', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.addInitScript(() => {
+    const draw = WebGL2RenderingContext.prototype.drawArrays
+    WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+      const canvas = this.canvas
+      if (canvas instanceof HTMLCanvasElement && !this.getParameter(this.FRAMEBUFFER_BINDING)) {
+        if (canvas.matches('.glow-cursor__canvas, .halftone-reveal-canvas')) {
+          canvas.dataset.frames = String(Number(canvas.dataset.frames ?? 0) + 1)
+        }
+      }
+      return draw.apply(this, args)
+    }
+  })
+  await openIdentity(page)
+  const portrait = page.locator('.identity-portrait')
+  const glow = page.locator('.global-glow-cursor .glow-cursor')
+  const glowCanvas = glow.locator('canvas')
+  const revealCanvas = portrait.locator('canvas')
+  await expect(revealCanvas).toHaveCSS('visibility', 'visible')
+  await glowCanvas.evaluate(el => { el.dataset.instance = 'original' })
+  const box = (await portrait.boundingBox())!
+  const frames = () => glowCanvas.getAttribute('data-frames').then(value => Number(value ?? 0))
+  for (let i = 0; i < 2; i++) {
+    await page.mouse.move(box.x - 40, box.y + box.height * .25)
+    await page.mouse.move(box.x + box.width * .5, box.y + box.height * .25, { steps: 4 })
+    await expect(glow).toHaveAttribute('data-suppressed', 'true')
+    await expect(glow).toHaveCSS('opacity', '0')
+    expect(await glow.evaluate(el => getComputedStyle(el).clipPath)).not.toBe('none')
+    const stopped = await frames()
+    const revealFrames = Number(await revealCanvas.getAttribute('data-frames') ?? 0)
+    await page.mouse.move(box.x + box.width * .65, box.y + box.height * .35, { steps: 4 })
+    await page.mouse.click(box.x + box.width * .65, box.y + box.height * .35)
+    await page.waitForTimeout(300)
+    expect(await frames()).toBe(stopped)
+    expect(Number(await revealCanvas.getAttribute('data-frames') ?? 0)).toBeGreaterThan(revealFrames)
+    await portrait.screenshot({ path: 'artifacts/identity-portrait/hover-without-glow.png' })
+    await page.mouse.move(box.x - 40, box.y + box.height * .35)
+    await expect(glow).toHaveAttribute('data-suppressed', 'false')
+    await expect(glow).toHaveCSS('opacity', '1')
+    await expect(glow).toHaveCSS('transition-duration', '0s')
+    await page.mouse.move(box.x - 140, box.y + box.height * .4, { steps: 4 })
+    await expect.poll(frames).toBeGreaterThan(stopped)
+  }
+  await page.mouse.move(box.x + box.width * .5, box.y + box.height * .25)
+  await expect(glow).toHaveAttribute('data-suppressed', 'true')
+  await page.locator('#connection').evaluate(el => el.scrollIntoView({ behavior: 'instant' }))
+  await expect(glow).toHaveAttribute('data-suppressed', 'false')
+  await page.locator('.identity-laser-surface').evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await expect(glow).toHaveAttribute('data-suppressed', 'true')
+  await page.mouse.move(10, 10)
+  await expect(glow).toHaveAttribute('data-suppressed', 'false')
+  await expect(glowCanvas).toHaveAttribute('data-instance', 'original')
+  expect(errors).toEqual([])
 })
 
 test('static portrait remains available without WebGL2', async ({ page }) => {

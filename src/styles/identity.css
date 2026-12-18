@@ -26,14 +26,14 @@
 .identity-masthead { display: grid; grid-template-columns: 1.5fr 1fr; gap: 5%; align-items: center; }
 .identity-masthead h2 { max-width: 12ch; font-size: clamp(3rem, 6.7vw, 9rem); }
 .identity-masthead .chapter-heading { margin-bottom: 1.4rem; }
-.identity-portrait-lockup { width: 100%; max-width: 24rem; justify-self: center; display: grid; justify-items: center; gap: .65rem; }
-.identity-portrait { position: relative; width: min(100%, 30vh); aspect-ratio: 1122 / 1402; isolation: isolate; mix-blend-mode: screen; touch-action: pan-y; }
+.identity-portrait-lockup { width: 100%; max-width: 33.12rem; justify-self: center; display: grid; justify-items: center; gap: .65rem; }
+.identity-portrait { position: relative; width: min(100%, 41.4vh); aspect-ratio: 1122 / 1402; isolation: isolate; mix-blend-mode: screen; touch-action: pan-y; }
 .identity-portrait > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .identity-portrait > .halftone-reveal { position: absolute; inset: 0; }
 .identity-monogram {
   justify-self: center;
   white-space: nowrap;
-  font: 400 clamp(4rem, 9.4vw, 12rem)/1 Georgia, serif;
+  font: 400 clamp(3.52rem, 8.272vw, 10.56rem)/1 Georgia, serif;
   letter-spacing: .045em;
   background: linear-gradient(165deg,#f4f4f7 15%,#d0d0d6 48%,#777780 80%);
   background-clip: text;
@@ -46,9 +46,9 @@
 @media (max-width: 768px) {
   .identity-spread { padding: var(--identity-surface-offset) 12% 50px 5%; }
   .identity-masthead { grid-template-columns: 1fr; gap: 12px; }
-  .identity-monogram { justify-self: center; font-size: clamp(4rem, 15vw, 8rem); }
-  .identity-portrait-lockup { width: min(100%, 20rem); }
-  .identity-portrait { width: min(100%, 38svh); }
+  .identity-monogram { justify-self: center; font-size: clamp(3.52rem, 13.2vw, 7.04rem); }
+  .identity-portrait-lockup { width: min(100%, 27.6rem); }
+  .identity-portrait { width: min(100%, 52.44svh); }
 }
 @media (prefers-reduced-motion: reduce) { .identity-laser-effect { display: none; } }
 @media (prefers-reduced-motion: no-preference) {

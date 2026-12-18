@@ -20,6 +20,7 @@ export interface GlowCursorProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   blendMode?: CSSProperties['mixBlendMode'];
   maxDevicePixelRatio?: number;
   enabled?: boolean;
+  excludeSelector?: string;
   children?: ReactNode;
 }
 
@@ -381,6 +382,7 @@ const GlowCursor = ({
   blendMode,
   maxDevicePixelRatio = 2,
   enabled = true,
+  excludeSelector,
   children,
   className = '',
   style,
@@ -934,9 +936,38 @@ const GlowCursor = ({
       gl.clear(gl.COLOR_BUFFER_BIT);
     };
 
+    let suppressed = false;
+    let lastPointer: { x: number; y: number } | null = null;
+    const updateExclusion = (x: number, y: number) => {
+      if (!excludeSelector) return false;
+      const rect = document.querySelector(excludeSelector)?.getBoundingClientRect();
+      // Keep old trails and nearby bursts out of the portrait even during the fade.
+      const clip = rect && rect.width && rect.height
+        ? `path(evenodd, "M 0 0 H ${innerWidth} V ${innerHeight} H 0 Z M ${rect.left} ${rect.top} H ${rect.right} V ${rect.bottom} H ${rect.left} Z")`
+        : '';
+      if (container.style.clipPath !== clip) container.style.clipPath = clip;
+      const inside = !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+      if (inside !== suppressed) {
+        suppressed = inside;
+        container.dataset.suppressed = String(inside);
+        state.bursts.length = 0;
+        state.ready = false;
+        state.pointer.inside = false;
+        last = 0;
+        if (inside) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        } else {
+          clearTargets();
+          blank();
+        }
+      }
+      return inside;
+    };
+
     const frame = (now: number) => {
       raf = 0;
-      if (!alive || !visible || document.hidden) return;
+      if (!alive || !visible || document.hidden || suppressed) return;
       const s = settingsRef.current;
       const dt = last ? Math.min(1 / 30, (now - last) / 1000) : 1 / 60;
       last = now;
@@ -981,6 +1012,8 @@ const GlowCursor = ({
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
+      lastPointer = { x: event.clientX, y: event.clientY };
+      if (updateExclusion(event.clientX, event.clientY)) return;
       const rect = container.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
@@ -1010,6 +1043,7 @@ const GlowCursor = ({
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
+      if (updateExclusion(event.clientX, event.clientY)) return;
       const s = settingsRef.current;
       if (!s.clickBurst || !s.enabled) return;
       const rect = container.getBoundingClientRect();
@@ -1021,6 +1055,8 @@ const GlowCursor = ({
     };
 
     const onPointerLeave = () => {
+      lastPointer = null;
+      updateExclusion(-Infinity, -Infinity);
       state.pointer.inside = false;
       state.ready = false;
       wake();
@@ -1032,6 +1068,12 @@ const GlowCursor = ({
         cancelAnimationFrame(raf);
         raf = 0;
       } else wake();
+    };
+
+    const onLayout = () => {
+      if (!excludeSelector) return;
+      updateExclusion(lastPointer?.x ?? -Infinity, lastPointer?.y ?? -Infinity);
+      wake();
     };
 
     const resizeObserver = new ResizeObserver(() => {
@@ -1049,6 +1091,11 @@ const GlowCursor = ({
     intersection.observe(container);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    if (excludeSelector) {
+      window.addEventListener('scroll', onLayout, { passive: true });
+      window.addEventListener('resize', onLayout);
+      onLayout();
+    }
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
     resize();
@@ -1062,6 +1109,8 @@ const GlowCursor = ({
       intersection.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('scroll', onLayout);
+      window.removeEventListener('resize', onLayout);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       release();
@@ -1072,7 +1121,7 @@ const GlowCursor = ({
       if (!canvas!.isConnected) loseContext();
     };
     return dispose;
-  }, []);
+  }, [excludeSelector]);
 
   const mode = blendMode ?? (theme === 'light' ? 'normal' : 'screen');
 

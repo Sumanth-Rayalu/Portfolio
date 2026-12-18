@@ -6,6 +6,10 @@
   user-select: none;
 }
 .global-glow-cursor .glow-cursor { pointer-events: none; }
+.global-glow-cursor .glow-cursor[data-suppressed="true"] {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
 @media (prefers-reduced-motion: reduce) {
   .global-glow-cursor { display: none; }
 }
