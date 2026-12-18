@@ -22,6 +22,7 @@ export interface HalftoneRevealProps {
   inkColor?: string;
   accentColor?: string;
   paperColor?: string;
+  transparentPaper?: boolean;
   contrast?: number;
   brightness?: number;
   invert?: boolean;
@@ -48,6 +49,7 @@ type Settings = {
   inkColor: string;
   accentColor: string;
   paperColor: string;
+  transparentPaper: boolean;
   contrast: number;
   brightness: number;
   invert: boolean;
@@ -117,6 +119,7 @@ uniform float uScale;
 uniform vec3 uInk;
 uniform vec3 uAccent;
 uniform vec3 uPaper;
+uniform float uTransparentPaper;
 uniform float uContrast;
 uniform float uBrightness;
 uniform float uInvert;
@@ -289,6 +292,7 @@ void main() {
   float grow = smoothstep(0.0, 1.0, clamp((uIntro * 1.7 - delay) / 0.45, 0.0, 1.0));
 
   vec3 print = uPaper;
+  float glyphAlpha = 0.0;
   if (uShape > 5.5) {
     vec2 cell = vec2(uCell, uCell * 1.5);
     vec2 samplePoint = (floor(p / cell) + 0.5) * cell;
@@ -299,7 +303,13 @@ void main() {
     vec2 glyphUv = vec2((glyph + fract(p.x / cell.x)) / 9.0, fract(p.y / cell.y));
     float ink = texture(uGlyphs, glyphUv).a;
     float visible = image.a * smoothstep(0.01, 0.065, luminance) * grow;
-    print = mix(uPaper, uInk, ink * visible);
+    glyphAlpha = ink * visible;
+    print = mix(uPaper, uInk, glyphAlpha);
+    if (uTransparentPaper > 0.5) {
+      float lowerFade = 1.0 - smoothstep(0.68, 1.0, (samplePoint.y - uFrame.y) / uFrame.w);
+      glyphAlpha *= lowerFade;
+      print = mix(uAccent, uInk, smoothstep(0.1, 0.45, luminance));
+    }
   } else if (uMode < 0.5) {
     float k = dots(p, base, coverage(photo(center(p, base), lod, 0.5)), 0.0, grow);
     print = mix(uPaper, uInk, k);
@@ -353,6 +363,17 @@ void main() {
   float w = max(fwidth(d), 0.0001) * 0.75;
   float k = smoothstep(r + w, r - w, d) * clamp(r / (w * 2.0), 0.0, 1.0);
   if (uShape > 5.5) k = shown;
+  if (uShape > 5.5 && uTransparentPaper > 0.5) {
+    // The white paper is the page itself. Composite premultiplied glyphs
+    // and the unkeyed photo so the dark subject never becomes white.
+    vec2 uv = (p - uFrame.xy) / uFrame.zw;
+    vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    vec4 original = textureLod(uImage, clamp(uv, 0.0, 1.0), 0.0);
+    float photoAlpha = original.a * inside.x * inside.y;
+    outColor = mix(vec4(print * glyphAlpha, glyphAlpha),
+      vec4(original.rgb * photoAlpha, photoAlpha), k);
+    return;
+  }
   vec4 sharp = photo(p, 0.0, 0.0);
   vec3 real = mix(uPaper, sharp.rgb, sharp.a);
   outColor = vec4(mix(print, real, k), 1.0);
@@ -450,6 +471,7 @@ const HalftoneReveal = ({
   inkColor = '#120f17',
   accentColor = '#ff4f2a',
   paperColor = '#ffffff',
+  transparentPaper = false,
   contrast = 1.1,
   brightness = 0,
   invert = false,
@@ -478,6 +500,7 @@ const HalftoneReveal = ({
     inkColor: String(inkColor),
     accentColor: String(accentColor),
     paperColor: String(paperColor),
+    transparentPaper,
     contrast,
     brightness,
     invert,
@@ -498,14 +521,18 @@ const HalftoneReveal = ({
     const container = containerRef.current;
     const canvas = canvasRef.current;
     const gl = canvas?.getContext('webgl2', {
-      alpha: false,
+      alpha: true,
+      premultipliedAlpha: true,
       antialias: false,
       depth: false,
       stencil: false,
       preserveDrawingBuffer: false
     });
     if (!container || !canvas || !gl) return undefined;
-    const onContextLost = () => { canvas.style.visibility = 'hidden'; };
+    const onContextLost = () => {
+      canvas.style.visibility = 'hidden';
+      delete canvas.dataset.ready;
+    };
     canvas.addEventListener('webglcontextlost', onContextLost);
 
     const maskProgram = link(gl, MASK);
@@ -544,6 +571,7 @@ const HalftoneReveal = ({
       'uInk',
       'uAccent',
       'uPaper',
+      'uTransparentPaper',
       'uContrast',
       'uBrightness',
       'uInvert',
@@ -752,6 +780,7 @@ const HalftoneReveal = ({
       gl.uniform3fv(viewUniforms.uInk, toRgb(s.inkColor));
       gl.uniform3fv(viewUniforms.uAccent, toRgb(s.accentColor));
       gl.uniform3fv(viewUniforms.uPaper, toRgb(s.paperColor));
+      gl.uniform1f(viewUniforms.uTransparentPaper, Number(s.transparentPaper));
       gl.uniform1f(viewUniforms.uContrast, s.contrast);
       gl.uniform1f(viewUniforms.uBrightness, s.brightness);
       gl.uniform1f(viewUniforms.uInvert, s.invert ? 1 : 0);
@@ -766,7 +795,10 @@ const HalftoneReveal = ({
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
-      if (image) canvas.style.visibility = 'visible';
+      if (image) {
+        canvas.style.visibility = 'visible';
+        if (!canvas.dataset.ready) canvas.dataset.ready = 'true';
+      }
       return intro;
     };
 
@@ -931,6 +963,7 @@ const HalftoneReveal = ({
       container.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.style.visibility = 'hidden';
+      delete canvas.dataset.ready;
       document.removeEventListener('visibilitychange', onVisibility);
       masks.forEach(destroyMask);
       gl.deleteTexture(imageTexture);

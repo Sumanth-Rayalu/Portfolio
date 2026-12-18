@@ -37,8 +37,8 @@
 [data-theme="aether"] .identity-monogram {
   background-image: linear-gradient(165deg, #426aa4, var(--theme-deep) 48%, var(--theme-text) 80%);
 }
-[data-theme="aether"] .identity-portrait { mix-blend-mode: multiply; }
-[data-theme="aether"] .identity-portrait > img { mix-blend-mode: normal; }
+[data-theme="aether"] .identity-portrait { mix-blend-mode: normal; }
+[data-theme="aether"] .identity-portrait:has(canvas[data-ready]) > img { visibility: hidden; }
 body:has(.domain-panel[open]) #root > .theme-toggle { visibility: hidden; }
 [data-theme="aether"] .exhibition :is(.chapter-label, .subtitle, .cover-role, .bio-copy p:not(.closing),
   .project-notes, .inline-list, .media-credit, .creations-caption p, .arsenal-caption) {
