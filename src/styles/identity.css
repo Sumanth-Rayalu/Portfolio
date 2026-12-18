@@ -23,11 +23,11 @@
   border: 1px solid rgb(232 232 236 / 9%);
   border-radius: 14px;
 }
-.identity-masthead { display: grid; grid-template-columns: 1.5fr 1fr; gap: 5%; align-items: center; }
+.identity-masthead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5%; align-items: center; }
 .identity-masthead h2 { max-width: 12ch; font-size: clamp(3rem, 6.7vw, 9rem); }
 .identity-masthead .chapter-heading { margin-bottom: 1.4rem; }
-.identity-portrait-lockup { width: 100%; max-width: 33.12rem; justify-self: center; display: grid; justify-items: center; gap: .65rem; }
-.identity-portrait { position: relative; width: min(100%, 41.4vh); aspect-ratio: 1122 / 1402; isolation: isolate; mix-blend-mode: screen; touch-action: pan-y; }
+.identity-portrait-lockup { width: 100%; max-width: 46.368rem; justify-self: center; display: grid; justify-items: center; gap: .65rem; }
+.identity-portrait { position: relative; width: min(100%, 57.96vh); aspect-ratio: 1122 / 1402; isolation: isolate; mix-blend-mode: screen; touch-action: pan-y; }
 .identity-portrait > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .identity-portrait > .halftone-reveal { position: absolute; inset: 0; }
 .identity-monogram {
@@ -43,12 +43,15 @@
 .identity-footer { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1.4rem; margin-top: 2rem; }
 .identity-footer .media-credit { margin: 0; }
 .identity-footer .chapter-return { position: static; }
+@media (max-width: 1100px) {
+  .identity-masthead { grid-template-columns: 1fr; gap: 12px; }
+}
 @media (max-width: 768px) {
   .identity-spread { padding: var(--identity-surface-offset) 12% 50px 5%; }
   .identity-masthead { grid-template-columns: 1fr; gap: 12px; }
   .identity-monogram { justify-self: center; font-size: clamp(3.52rem, 13.2vw, 7.04rem); }
-  .identity-portrait-lockup { width: min(100%, 27.6rem); }
-  .identity-portrait { width: min(100%, 52.44svh); }
+  .identity-portrait-lockup { width: min(100%, 38.64rem); }
+  .identity-portrait { width: min(100%, 73.416svh); }
 }
 @media (prefers-reduced-motion: reduce) { .identity-laser-effect { display: none; } }
 @media (prefers-reduced-motion: no-preference) {

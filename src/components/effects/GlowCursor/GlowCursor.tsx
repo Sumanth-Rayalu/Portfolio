@@ -290,12 +290,19 @@ uniform float uGlow;
 uniform float uGrain;
 uniform float uTime;
 uniform float uLight;
+uniform vec4 uExclude;
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
 }
 void main() {
+  // Exclude the complete portrait rectangle after all bloom/halo computation.
+  if (vUv.x >= uExclude.x && vUv.x <= uExclude.z &&
+      vUv.y >= uExclude.y && vUv.y <= uExclude.w) {
+    outColor = vec4(0.0);
+    return;
+  }
   vec3 dye = texture(uDye, vUv).xyz;
   vec3 light = shade(dye);
   vec3 bloom = texture(uBloom, vUv).rgb * uGlow;
@@ -618,11 +625,12 @@ const GlowCursor = ({
       state.targets = null;
     };
 
-    const clearTargets = () => {
+    const clearTargets = (all = false) => {
       const t = state.targets;
       if (!t) return;
       gl.clearColor(0, 0, 0, 0);
-      [...t.velocity.targets(), ...t.dye.targets(), ...t.pressure.targets()].forEach(target => {
+      const targets = all ? [...allocations] : [...t.velocity.targets(), ...t.dye.targets(), ...t.pressure.targets()];
+      targets.forEach(target => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
         gl.clear(gl.COLOR_BUFFER_BIT);
       });
@@ -926,6 +934,7 @@ const GlowCursor = ({
       gl.uniform1f(u.uGrain, s.grain);
       gl.uniform1f(u.uTime, state.time);
       gl.uniform1f(u.uLight, s.theme === 'light' ? 1 : 0);
+      gl.uniform4fv(u.uExclude, exclusion);
       draw(null);
     };
 
@@ -938,28 +947,42 @@ const GlowCursor = ({
 
     let suppressed = false;
     let lastPointer: { x: number; y: number } | null = null;
+    const exclusion = new Float32Array([1, 1, 0, 0]);
     const updateExclusion = (x: number, y: number) => {
       if (!excludeSelector) return false;
       const rect = document.querySelector(excludeSelector)?.getBoundingClientRect();
-      // Keep old trails and nearby bursts out of the portrait even during the fade.
-      const clip = rect && rect.width && rect.height
-        ? `path(evenodd, "M 0 0 H ${innerWidth} V ${innerHeight} H 0 Z M ${rect.left} ${rect.top} H ${rect.right} V ${rect.bottom} H ${rect.left} Z")`
-        : '';
-      if (container.style.clipPath !== clip) container.style.clipPath = clip;
-      const inside = !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+      const view = container.getBoundingClientRect();
+      const hasArea = !!rect && rect.width > 0 && rect.height > 0 && view.width > 0 && view.height > 0;
+      if (hasArea) {
+        // A one-pixel guard also excludes antialiased boundary fragments.
+        exclusion.set([
+          (rect.left - view.left - 1) / view.width,
+          1 - (rect.bottom - view.top + 1) / view.height,
+          (rect.right - view.left + 1) / view.width,
+          1 - (rect.top - view.top - 1) / view.height,
+        ]);
+      } else exclusion.set([1, 1, 0, 0]);
+      const inside = hasArea && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
       if (inside !== suppressed) {
         suppressed = inside;
         container.dataset.suppressed = String(inside);
+        cancelAnimationFrame(raf);
+        raf = 0;
+        last = 0;
         state.bursts.length = 0;
         state.ready = false;
         state.pointer.inside = false;
-        last = 0;
-        if (inside) {
-          cancelAnimationFrame(raf);
-          raf = 0;
-        } else {
-          clearTargets();
-          blank();
+        state.active = -Infinity;
+        state.emitter.vx = state.emitter.vy = state.emitter.travelled = 0;
+        // Clear dye, velocity, pressure, advection, divergence, every bloom level,
+        // and the visible canvas now, rather than retaining a composited frame.
+        clearTargets(true);
+        blank();
+        if (!inside && Number.isFinite(x) && Number.isFinite(y)) {
+          const px = x - view.left, py = y - view.top;
+          state.emitter.x = state.emitter.px = state.pointer.x = px;
+          state.emitter.y = state.emitter.py = state.pointer.y = py;
+          state.ready = state.pointer.inside = px >= 0 && py >= 0 && px <= view.width && py <= view.height;
         }
       }
       return inside;
@@ -967,7 +990,8 @@ const GlowCursor = ({
 
     const frame = (now: number) => {
       raf = 0;
-      if (!alive || !visible || document.hidden || suppressed) return;
+      if (!alive || !visible || document.hidden) return;
+      if (updateExclusion(lastPointer?.x ?? -Infinity, lastPointer?.y ?? -Infinity)) return;
       const s = settingsRef.current;
       const dt = last ? Math.min(1 / 30, (now - last) / 1000) : 1 / 60;
       last = now;
@@ -1007,7 +1031,7 @@ const GlowCursor = ({
     };
 
     const wake = () => {
-      if (!raf && alive && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && alive && visible && !document.hidden && !suppressed) raf = requestAnimationFrame(frame);
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -1043,6 +1067,7 @@ const GlowCursor = ({
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
+      lastPointer = { x: event.clientX, y: event.clientY };
       if (updateExclusion(event.clientX, event.clientY)) return;
       const s = settingsRef.current;
       if (!s.clickBurst || !s.enabled) return;
@@ -1081,6 +1106,9 @@ const GlowCursor = ({
       wake();
     });
     resizeObserver.observe(container);
+    const exclusionObserver = new ResizeObserver(onLayout);
+    const excludedElement = excludeSelector ? document.querySelector(excludeSelector) : null;
+    if (excludedElement) exclusionObserver.observe(excludedElement);
     const intersection = new IntersectionObserver(entries => {
       visible = entries.some(entry => entry.isIntersecting);
       if (visible) {
@@ -1089,10 +1117,10 @@ const GlowCursor = ({
       }
     });
     intersection.observe(container);
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true, capture: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
     if (excludeSelector) {
-      window.addEventListener('scroll', onLayout, { passive: true });
+      window.addEventListener('scroll', onLayout, { passive: true, capture: true });
       window.addEventListener('resize', onLayout);
       onLayout();
     }
@@ -1106,10 +1134,11 @@ const GlowCursor = ({
       alive = false;
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
+      exclusionObserver.disconnect();
       intersection.disconnect();
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('scroll', onLayout);
+      window.removeEventListener('pointermove', onPointerMove, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('scroll', onLayout, true);
       window.removeEventListener('resize', onLayout);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
