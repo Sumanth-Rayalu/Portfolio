@@ -1,3 +1,4 @@
+import { useTheme } from '../theme'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
@@ -16,7 +17,7 @@ type SceneProps = {
   onForeground: (index: number) => void
   onOpen: (index: number) => void
 }
-function previews() {
+function previews(light: boolean) {
   return projects.map((project, index) => {
     const canvas = document.createElement('canvas')
     canvas.width = 1024
@@ -34,15 +35,15 @@ function previews() {
         ctx.globalAlpha = 0.82
         ctx.drawImage(image, 0, 0, 1024, 576)
         ctx.globalAlpha = 1
-        ctx.fillStyle = '#08080942'
+        ctx.fillStyle = light ? '#ffffffa6' : '#08080942'
         ctx.fillRect(0, 0, 1024, 576)
       }
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.font = '58px monospace'
-      ctx.shadowColor = '#080809'
+      ctx.shadowColor = light ? '#ffffff' : '#080809'
       ctx.shadowBlur = 18
-      ctx.fillStyle = '#f3f0f3'
+      ctx.fillStyle = light ? '#10203a' : '#f3f0f3'
       ctx.fillText(project.name.toUpperCase(), 512, 288, 900)
       ctx.restore()
       texture.needsUpdate = true
@@ -59,6 +60,8 @@ function previews() {
 }
 
 function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
+  const theme = useTheme()
+  const { light } = theme
   const { viewport, gl } = useThree()
   const panels = useRef<(T.Group | null)[]>([])
   const spine = useRef<T.Group>(null)
@@ -73,7 +76,7 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
     velocity: 0,
     travel: 0,
   })
-  const textures = useMemo(() => previews(), [])
+  const textures = useMemo(() => previews(light), [light])
   const glass = useMemo(() => {
     const outline = new T.Shape()
     const edge = 0.49,
@@ -136,10 +139,10 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
   useEffect(
     () => () => {
       textures.forEach((t) => t.dispose())
-      stone.dispose()
     },
-    [textures, stone],
+    [textures],
   )
+  useEffect(() => () => stone.dispose(), [stone])
   useFrame(({ camera, pointer }, delta) => {
     const dt = Math.min(delta, 0.05)
     const state = motion.current
@@ -233,18 +236,26 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
       >
       const visibility = chosen ? 1 : 1 - f
       const material = artwork.material
-      body.material.opacity = visibility * (0.64 + 0.32 * front)
+      const hoverAmount = T.MathUtils.clamp(
+        (panel.userData.hoverAmount ?? 0) + (hovered.current === i ? 1 : -1) * delta / 0.3,
+        0,
+        1,
+      )
+      panel.userData.hoverAmount = hoverAmount
+      const hoverBlend = T.MathUtils.smoothstep(hoverAmount, 0, 1)
+      body.material.transmission = light ? 0.65 * (1 - hoverBlend) : 0.65
+      body.material.opacity = visibility * T.MathUtils.lerp(0.64 + 0.32 * front, 1, light ? hoverBlend : 0)
       material.opacity =
-        (0.29 + front * 0.68 + (hovered.current === i ? 0.06 : 0)) * visibility
+        (light ? T.MathUtils.lerp(0.29 + front * 0.68, 1, hoverBlend) : 0.29 + front * 0.68 + (hovered.current === i ? 0.06 : 0)) * visibility
       panel.visible = material.opacity > 0.03
     })
   })
   return (
     <>
       <ambientLight intensity={0.9} />
-      <pointLight position={[-4, 3, 5]} color="#f7e8ff" intensity={145} />
-      <pointLight position={[3, -1, 2]} color="#ff0045" intensity={75} />
-      <pointLight position={[0, 3, -4]} color="#a7afca" intensity={120} />
+      <pointLight position={[-4, 3, 5]} color={light ? theme.white : '#f7e8ff'} intensity={145} />
+      <pointLight position={[3, -1, 2]} color={light ? theme.crystal : '#ff0045'} intensity={75} />
+      <pointLight position={[0, 3, -4]} color={light ? '#d7e8ff' : '#a7afca'} intensity={120} />
       <group ref={spine} position-z={-1.6}>
         <group ref={sculpture} position-y={-halfTravel}>
           {Array.from({ length: crystalCount }, (_, index) => {
@@ -264,7 +275,7 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
                 ]}
               >
                 <meshPhysicalMaterial
-                  color={i % 5 === 0 ? '#74515d' : '#33333c'}
+                  color={light ? [theme.white, '#b2c4df', theme.crystal, theme.deep][index % 4] : i % 5 === 0 ? '#74515d' : '#33333c'}
                   metalness={0.55}
                   roughness={0.19}
                   clearcoat={1}
@@ -294,15 +305,16 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
           >
             <mesh geometry={glass}>
               <meshPhysicalMaterial
-                color="#341b1b"
+                color={light ? '#B9DFFF' : '#341b1b'}
                 transmission={0.65}
                 roughness={0.12}
                 thickness={0.3}
                 ior={1.5}
                 metalness={0}
                 dispersion={0.02}
-                attenuationColor="#561826"
+                attenuationColor={light ? '#B9DFFF' : '#561826'}
                 attenuationDistance={2.5}
+                envMap={light ? studio.texture : null}
                 envMapIntensity={0.6}
               />
             </mesh>

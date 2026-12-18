@@ -1,3 +1,4 @@
+import { useTheme } from '../theme'
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
@@ -5,7 +6,7 @@ import { arsenalDomains as domains } from '../config/arsenal-domains'
 import { arsenalGlassConfig as c } from '../config/arsenal-glass'
 
 /** A dark studio with broad luminous strip boxes, sampled for reflection and transmission. */
-function studio() {
+function studio(lightTheme: boolean) {
   const w = 512,
     h = 256,
     data = new Float32Array(w * h * 4)
@@ -18,9 +19,9 @@ function studio() {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4
-      data[i] = 0.055
-      data[i + 1] = 0.003
-      data[i + 2] = 0.012
+      data[i] = lightTheme ? .08 : .055
+      data[i + 1] = lightTheme ? .15 : .003
+      data[i + 2] = lightTheme ? .30 : .012
       data[i + 3] = 1
       for (const [cx, cy, wx, wy, r, g, b] of boxes) {
         const distance = Math.max(
@@ -28,9 +29,9 @@ function studio() {
           Math.abs(y / h - cy) / wy,
         )
         const light = 1 - T.MathUtils.smoothstep(distance, 0.92, 1.04)
-        data[i] += r * light
-        data[i + 1] += g * light
-        data[i + 2] += b * light
+        data[i] += (lightTheme ? r * .065 : r) * light
+        data[i + 1] += (lightTheme ? r * .08 : g) * light
+        data[i + 2] += (lightTheme ? r * .095 : b) * light
       }
     }
   const texture = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType)
@@ -39,7 +40,7 @@ function studio() {
   return texture
 }
 
-function engraving(symbol: string) {
+function engraving(symbol: string, light: boolean) {
   const canvas = document.createElement('canvas')
   canvas.width = 256
   canvas.height = 128
@@ -47,7 +48,7 @@ function engraving(symbol: string) {
   ctx.font = '46px Georgia'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillStyle = '#ece9f0'
+  ctx.fillStyle = light ? '#10203a' : '#ece9f0'
   ctx.fillText(symbol, 128, 64)
   return new T.CanvasTexture(canvas)
 }
@@ -59,6 +60,7 @@ type Props = {
   onHover: (index: number | null) => void
 }
 function Stream({ selected, onSelect, onHover }: Props) {
+  const { light } = useTheme()
   const { viewport } = useThree()
   const groups = useRef<(T.Group | null)[]>([])
   const clock = useRef(0),
@@ -84,25 +86,27 @@ function Stream({ selected, onSelect, onHover }: Props) {
       Math.PI / 2,
     )
   }, [])
-  const environment = useMemo(() => studio(), [])
-  const maps = useMemo(() => domains.map((d) => engraving(d.symbol)), [])
+  const environment = useMemo(() => studio(light), [light])
+  const maps = useMemo(() => domains.map((d) => engraving(d.symbol, light)), [light])
   const material = useMemo(() => {
     const glass = new T.MeshPhysicalMaterial({
-      color: '#E00A4F',
+      color: light ? '#7EC8F5' : '#E00A4F',
       metalness: 0,
       roughness: c.frost * 0.12,
-      transmission: 0.94,
+      opacity: 1,
+      transmission: light ? 0 : 0.94,
       ior: c.ior,
       dispersion: c.dispersion,
       thickness: c.thickness * 3,
-      attenuationColor: new T.Color('#CC3352'),
+      attenuationColor: new T.Color(light ? '#6899ee' : '#CC3352'),
       attenuationDistance: 0.24 / c.density,
       clearcoat: 1,
       clearcoatRoughness: 0.025,
-      envMapIntensity: c.glow * c.intensity,
+      envMapIntensity: c.glow * c.intensity * (light ? .3 : 1),
     })
     // Internal reflection at the polished rim samples the same studio as the outer surface.
     glass.onBeforeCompile = (shader) => {
+      if (light) shader.uniforms.edgeTint = { value: new T.Color('#A5D8FF') }
       shader.uniforms.studioMap = { value: environment }
       shader.vertexShader =
         'varying vec3 coinLocal;\n' +
@@ -111,7 +115,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
           '#include <begin_vertex>\ncoinLocal = position;',
         )
       shader.fragmentShader =
-        'varying vec3 coinLocal; uniform sampler2D studioMap;\n' +
+        'varying vec3 coinLocal; uniform sampler2D studioMap; uniform vec3 edgeTint;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
@@ -122,32 +126,39 @@ function Stream({ selected, onSelect, onHover }: Props) {
           vec2 uv = equirectUv(transformDirectionByInverseViewMatrix(ray,viewMatrix));
           vec3 strips = texture2D(studioMap,uv).rgb;
           float band = smoothstep(.50,.56,abs(fract(radial*2.5 + ray.x*.65)-.5)*1.6);
+          ${light ? `
+          vec3 reflection = min(strips, vec3(.65)) * (.04 + rim * .07);
+          outgoingLight = mix(diffuseColor.rgb, edgeTint, rim * .94)
+            + reflection + edgeTint * rim * band * .04;
+          ` : `
           vec3 internal = vec3(.12,.0004,.012) * (.5 + ray.x*.45) + strips * vec3(.16,.003,.018);
           outgoingLight = outgoingLight * mix(.032,.98,rim) + internal * mix(.26,1.,rim) + rim * band * vec3(.65,.012,.075);
+          `}
           #include <opaque_fragment>
         `,
         )
     }
+    glass.customProgramCacheKey = () => light ? 'aether-coin' : 'obsidian-coin'
     return glass
-  }, [environment])
+  }, [environment, light])
   useEffect(() => {
     return () => {
       environment.dispose()
-      geometry.dispose()
       material.dispose()
-      maps.forEach((m) => m.dispose())
     }
-  }, [environment, geometry, maps, material])
+  }, [environment, material])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useEffect(() => () => maps.forEach(map => map.dispose()), [maps])
   const halo = useMemo(
     () =>
       new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: T.AdditiveBlending,
+        blending: light ? T.NormalBlending : T.AdditiveBlending,
         side: T.DoubleSide,
         uniforms: {
-          tint: { value: new T.Color('#FF3868') },
-          strength: { value: c.glow },
+          tint: { value: new T.Color(light ? '#A5D8FF' : '#FF3868') },
+          strength: { value: c.glow * (light ? .3 : 1) },
         },
         vertexShader: `varying vec2 point;
       void main(){point=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -156,7 +167,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
       float light=smoothstep(.99,1.025,radius)*exp(-12.*edge)*(1.-smoothstep(1.25,1.4,radius));
       gl_FragColor=vec4(tint,.28*strength*light);}`,
       }),
-    [],
+    [light],
   )
   useEffect(() => () => halo.dispose(), [halo])
   const haloMesh = useRef<T.Mesh<T.PlaneGeometry, T.ShaderMaterial>>(null)
@@ -173,7 +184,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
     }
     if (haloMesh.current)
       haloMesh.current.material.uniforms.strength.value =
-        c.glow * (1 + 0.035 * c.pulse * Math.sin(clock.current * 1.7))
+        c.glow * (light ? .3 : 1) * (1 + 0.035 * c.pulse * Math.sin(clock.current * 1.7))
     const dt = Math.min(delta, 0.05),
       blend = 1 - Math.exp(-dt * 7)
     velocity.current = T.MathUtils.damp(

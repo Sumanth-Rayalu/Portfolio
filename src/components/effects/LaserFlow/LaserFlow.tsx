@@ -101,7 +101,7 @@ uniform vec4 uExtra;
 uniform float uTheme;
 uniform vec3 uTint[16];
 
-#define BEAM vec3(1.0, 0.0, 0.0)
+#define BEAM mix(vec3(1.0, 0.0, 0.0), uTint[0], uTheme)
 #define LEFT uTint[1]
 #define RIGHT uTint[2]
 #define CYAN uTint[3]
@@ -242,7 +242,8 @@ void main() {
   float beamCore = 24.0 * exp(-adx / (2.0 * beamWidth));
   float beamHalo = 1.3 * exp(-adx / (6.0 * beamWidth)) + 0.3 * exp(-adx / (22.0 * beamWidth));
   vec3 haloK = mix(BEAM, sideK, exp(-hp / 80.0));
-  col += (vec3(1.0, 0.0, 0.0) * beamCore + haloK * beamHalo) * top * above * drop;
+  vec3 coreTint = mix(BEAM, mix(BEAM, WHITE, exp(-hp / 150.0) * .45), uTheme);
+  col += (coreTint * beamCore + haloK * beamHalo) * top * above * drop;
   float head = exp(-sq((p.y - front) / 24.0)) * falling;
   col += mix(WHITE, BEAM, 0.35) * head * (7.0 * exp(-adx / (2.6 * beamWidth)) + 1.0 * exp(-adx / (14.0 * beamWidth)));
 
@@ -384,11 +385,9 @@ void main() {
   vec3 emit = 1.0 - exp(-col * mix(1.0, 0.6, uTheme));
   float peak = max(emit.r, max(emit.g, emit.b));
   if (uTheme > 0.5) {
-    float low = min(emit.r, min(emit.g, emit.b));
-    float chroma = peak - low;
-    vec3 hue = (emit - low) / max(chroma, 0.0001);
-    float alpha = clamp(pow(chroma, 1.35) * 1.3, 0.0, 1.0) * 0.9;
-    outColor = vec4((hue * 0.82 + 0.06) * alpha, alpha);
+    float alpha = clamp(peak * .95, 0.0, .98);
+    vec3 blue = mix(vec3(1.0), BEAM, smoothstep(.08, .9, peak));
+    outColor = vec4(blue * alpha, alpha);
   } else {
     outColor = vec4(emit, peak);
   }
@@ -659,9 +658,12 @@ export const LaserFlow = ({
     };
 
     const resolveColor = (s: Settings) => {
-      if (s.color === state.colorKey) return;
-      state.colorKey = s.color;
-      state.tints = buildTints(toRgb(s.color));
+      const key = s.color + s.theme;
+      if (key === state.colorKey) return;
+      state.colorKey = key;
+      state.tints = s.theme === 'light'
+        ? new Float32Array([s.color,'#a5dfff','#7dd3fc','#bdeaff','#a5dfff','#eefaff','#a5dfff',s.color,'#7dd3fc','#ffffff','#7dd3fc','#effaff',s.color,'#ffffff','#e2f6ff','#bae6fd'].flatMap(toRgb))
+        : buildTints(toRgb(s.color));
     };
 
     const resolveReveal = (s: Settings) => {
