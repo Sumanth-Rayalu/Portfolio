@@ -248,10 +248,10 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
       )
       panel.userData.hoverAmount = hoverAmount
       const hoverBlend = T.MathUtils.smoothstep(hoverAmount, 0, 1)
-      body.material.transmission = light ? 0.65 * (1 - hoverBlend) : 0.65
-      body.material.opacity = visibility * T.MathUtils.lerp(0.64 + 0.32 * front, 1, light ? hoverBlend : 0)
+      body.material.transmission = 0.65 * (1 - hoverBlend)
+      body.material.opacity = visibility * T.MathUtils.lerp(0.64 + 0.32 * front, 1, hoverBlend)
       material.opacity =
-        (light ? T.MathUtils.lerp(0.29 + front * 0.68, 1, hoverBlend) : 0.29 + front * 0.68 + (hovered.current === i ? 0.06 : 0)) * visibility
+        T.MathUtils.lerp(0.29 + front * 0.68, 1, hoverBlend) * visibility
       if (light) {
         body.material.color.copy(glassTint).lerp(hoverTint, hoverBlend)
         tileHover[i].value = hoverBlend

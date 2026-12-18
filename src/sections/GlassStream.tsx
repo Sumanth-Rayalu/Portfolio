@@ -208,7 +208,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
     groups.current.forEach((g, i) => {
       if (!g) return
       const t = clock.current,
-        p = (i / c.count + t * c.speed * 0.013) % 1
+        p = (i / c.count + t * c.speed * 0.0156) % 1
       const chosen = i === selected,
         w = viewport.width,
         h = viewport.height
