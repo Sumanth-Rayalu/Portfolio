@@ -91,3 +91,8 @@ figcaption { margin-top: .7rem; }
 .exhibition .identity-laser-surface { background: rgb(11 11 13 / 77%); }
 .exhibition-atmosphere { position: absolute; inset: 100% 0 0; pointer-events: none; mask-image: linear-gradient(transparent, #000 125px); }
 .exhibition-atmosphere-viewport { position: sticky; top: 0; height: 100svh; }
+.exhibition #arsenal > .ex-content { opacity: var(--arsenal-exit, 1); }
+.exhibition #creations > .ex-content { opacity: var(--creations-entry, 1); }
+.exhibition #creations .creations-scene {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--creations-entry-feather, 0px));
+}

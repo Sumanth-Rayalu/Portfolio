@@ -13,10 +13,7 @@
   inset: 0 0 auto 0;
   height: 100%;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 650ms ease;
 }
-.identity-laser-effect[data-active="true"] { opacity: var(--identity-light, 1); }
 .ex-chapter.identity-spread > .identity-laser-surface {
   position: relative;
   z-index: 1;

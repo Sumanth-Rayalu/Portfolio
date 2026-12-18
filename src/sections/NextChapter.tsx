@@ -28,7 +28,6 @@ export function NextChapter({
   const surface = useRef<HTMLDivElement>(null)
   const [entered, setEntered] = useState(false)
   const [active, setActive] = useState(false)
-  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   useEffect(() => {
     const section = chapter.current!
@@ -39,7 +38,6 @@ export function NextChapter({
     const update = () => {
       const ready = stage.getAttribute('data-phase') === 'ready'
       const running = visible && ready && !document.hidden && !preference.matches
-      setReduced(preference.matches)
       setActive(running)
       if (running) { activated = true; setEntered(true); onIntroStart() }
       if (activated && preference.matches) onIntroComplete()
@@ -63,8 +61,8 @@ export function NextChapter({
 
   return <section ref={chapter} className="chapter ex-chapter identity-spread" id="biography" aria-labelledby="identity-heading">
     <Layers />
-    {entered && !reduced && <div className="identity-laser-effect" data-active={active} aria-hidden="true">
-      <LaserFlow {...waterfall} intro={!introComplete} introStartedAt={introStartedAt} onIntroComplete={onIntroComplete} surfaceRef={surface} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
+    {entered && <div className="identity-laser-effect" data-active={active} aria-hidden="true">
+      <LaserFlow {...waterfall} intro={!introComplete} introStartedAt={introStartedAt} onIntroComplete={onIntroComplete} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
     </div>}
     <div className="ex-content identity-laser-surface" ref={surface}>
       <div className="identity-masthead">

@@ -10,17 +10,17 @@ function studio() {
     h = 256,
     data = new Float32Array(w * h * 4)
   const boxes = [
-    [0.18, 0.52, 0.12, 0.22, 12, 3, 8],
-    [0.62, 0.4, 0.2, 0.055, 16, 10, 13],
-    [0.86, 0.64, 0.1, 0.18, 6, 0.1, 12],
-    [0.4, 0.18, 0.3, 0.05, 13, 9, 11],
+    [0.18, 0.52, 0.12, 0.22, 12, 1.5, 3.5],
+    [0.62, 0.4, 0.2, 0.055, 16, 10, 11],
+    [0.86, 0.64, 0.1, 0.18, 12, 0.1, 2.5],
+    [0.4, 0.18, 0.3, 0.05, 13, 9, 10],
   ]
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4
       data[i] = 0.055
-      data[i + 1] = 0.009
-      data[i + 2] = 0.08
+      data[i + 1] = 0.003
+      data[i + 2] = 0.012
       data[i + 3] = 1
       for (const [cx, cy, wx, wy, r, g, b] of boxes) {
         const distance = Math.max(
@@ -88,17 +88,14 @@ function Stream({ selected, onSelect, onHover }: Props) {
   const maps = useMemo(() => domains.map((d) => engraving(d.symbol)), [])
   const material = useMemo(() => {
     const glass = new T.MeshPhysicalMaterial({
-      color: '#f83f95',
+      color: '#E00A4F',
       metalness: 0,
       roughness: c.frost * 0.12,
       transmission: 0.94,
       ior: c.ior,
       dispersion: c.dispersion,
       thickness: c.thickness * 3,
-      attenuationColor: new T.Color(c.lightColor).lerp(
-        new T.Color(c.glassColor),
-        0.35,
-      ),
+      attenuationColor: new T.Color('#CC3352'),
       attenuationDistance: 0.24 / c.density,
       clearcoat: 1,
       clearcoatRoughness: 0.025,
@@ -125,8 +122,8 @@ function Stream({ selected, onSelect, onHover }: Props) {
           vec2 uv = equirectUv(transformDirectionByInverseViewMatrix(ray,viewMatrix));
           vec3 strips = texture2D(studioMap,uv).rgb;
           float band = smoothstep(.50,.56,abs(fract(radial*2.5 + ray.x*.65)-.5)*1.6);
-          vec3 internal = vec3(.093,.0004,.018) * (.5 + ray.x*.45) + strips * vec3(.13,.003,.035);
-          outgoingLight = outgoingLight * mix(.032,.98,rim) + internal * mix(.26,1.,rim) + rim * band * vec3(.52,.012,.22);
+          vec3 internal = vec3(.12,.0004,.012) * (.5 + ray.x*.45) + strips * vec3(.16,.003,.018);
+          outgoingLight = outgoingLight * mix(.032,.98,rim) + internal * mix(.26,1.,rim) + rim * band * vec3(.65,.012,.075);
           #include <opaque_fragment>
         `,
         )
@@ -149,7 +146,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
         blending: T.AdditiveBlending,
         side: T.DoubleSide,
         uniforms: {
-          tint: { value: new T.Color(c.lightColor) },
+          tint: { value: new T.Color('#FF3868') },
           strength: { value: c.glow },
         },
         vertexShader: `varying vec2 point;

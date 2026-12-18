@@ -294,20 +294,16 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
           >
             <mesh geometry={glass}>
               <meshPhysicalMaterial
-                color="#312532"
+                color="#341b1b"
+                transmission={0.65}
+                roughness={0.12}
+                thickness={0.3}
+                ior={1.5}
                 metalness={0}
-                roughness={0.15}
-                ior={1.49}
-                transmission={0.82}
-                thickness={0.1}
-                attenuationColor="#674552"
-                attenuationDistance={0.24}
-                clearcoat={1}
-                clearcoatRoughness={0.23}
-                specularIntensity={0.42}
-                envMap={studio.texture}
-                envMapIntensity={0.52}
-                transparent
+                dispersion={0.02}
+                attenuationColor="#561826"
+                attenuationDistance={2.5}
+                envMapIntensity={0.6}
               />
             </mesh>
             <mesh position-z={0.012}>

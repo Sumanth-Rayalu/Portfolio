@@ -101,7 +101,7 @@ uniform vec4 uExtra;
 uniform float uTheme;
 uniform vec3 uTint[16];
 
-#define BEAM uTint[0]
+#define BEAM vec3(1.0, 0.0, 0.0)
 #define LEFT uTint[1]
 #define RIGHT uTint[2]
 #define CYAN uTint[3]
@@ -195,6 +195,8 @@ void main() {
   vec2 frag = vec2(gl_FragCoord.x, uResolution.y * uDpr - gl_FragCoord.y) / uDpr;
   vec2 p = frag / uScale;
   float t = uTime;
+  float energyTime = t * 1.2;
+  float fogTime = t * 1.5625;
   float bx = uBeamX / uScale;
   float sl = uSurface.x / uScale;
   float sy = uSurface.y / uScale;
@@ -240,7 +242,7 @@ void main() {
   float beamCore = 24.0 * exp(-adx / (2.0 * beamWidth));
   float beamHalo = 1.3 * exp(-adx / (6.0 * beamWidth)) + 0.3 * exp(-adx / (22.0 * beamWidth));
   vec3 haloK = mix(BEAM, sideK, exp(-hp / 80.0));
-  col += (BEAM * beamCore + haloK * beamHalo) * top * above * drop;
+  col += (vec3(1.0, 0.0, 0.0) * beamCore + haloK * beamHalo) * top * above * drop;
   float head = exp(-sq((p.y - front) / 24.0)) * falling;
   col += mix(WHITE, BEAM, 0.35) * head * (7.0 * exp(-adx / (2.6 * beamWidth)) + 1.0 * exp(-adx / (14.0 * beamWidth)));
 
@@ -264,14 +266,14 @@ void main() {
   float lineScale = 6.0;
   float lp = log(max(psi, 1.0) / (120.0 * flare * flare)) * lineScale;
   float lineIndex = floor(lp) + sideSign * 97.0;
-  float wobble = 0.22 * (noise(vec2(lineIndex * 3.7, t * 0.4 + along)) - 0.5);
+  float wobble = 0.22 * (noise(vec2(lineIndex * 3.7, energyTime * 0.4 + along)) - 0.5);
   float lf = fract(lp + wobble) - 0.5;
   float gradient = lineScale * length(vec2(hp + 1.0, adx)) / max(psi, 1.0) / uScale;
   float halfWidth = max(0.35 * gradient, 0.0001);
   float drawWidth = max(halfWidth, 0.6 * gradient);
   float lineShape = exp(-lf * lf / (drawWidth * drawWidth)) * (halfWidth / drawWidth);
   float lineOn = step(0.3, hash(vec2(lineIndex, 1.3)));
-  float lineFlow = smoothstep(0.25, 0.85, noise(vec2(lineIndex * 5.3 + 2.0, along * 3.0 + t * 1.1)));
+  float lineFlow = smoothstep(0.25, 0.85, noise(vec2(lineIndex * 5.3 + 2.0, along * 3.0 + energyTime * 1.1)));
   float flareArea = 120.0 * flare * flare;
   float lineEnvelope = smoothstep(0.85 * flareArea, 1.4 * flareArea, psi) * (1.0 - smoothstep(3.2 * flareArea, 7.5 * flareArea, psi));
   lineEnvelope *= exp(-adx / (layerLen * 1.5)) * hug * flowMask * (1.0 - smoothstep(35.0 * flare, 80.0 * flare, hp));
@@ -296,8 +298,8 @@ void main() {
   // Normalize only downward travel. Keep the original corner, horizontal reach and beam scale.
   float rightFall = fallY * 165.0 / max(165.0, sb - sy);
   float rightCurtain = rightHalf * (1.0 - smoothstep(sb - .07 * (sb - sy), sb, p.y));
-  col += spill(sd, rightFall, strengthR, uPour.y, t, glowR) * rightCurtain;
-  col += spill(sd, fallY, strengthL, uPour.x, t, glowL) * (1.0 - rightHalf);
+  col += spill(sd, rightFall, strengthR, uPour.y, energyTime, glowR) * rightCurtain;
+  col += spill(sd, fallY, strengthL, uPour.x, energyTime, glowL) * (1.0 - rightHalf);
   col += easeLight(glowR * rightCurtain + NAVY * 0.9 * haloR, uPour.w);
   col += easeLight(glowL * (1.0 - rightHalf) + NAVY * 0.9 * haloL, uPour.z);
 
@@ -308,8 +310,8 @@ void main() {
   float near = exp(-adx / 150.0);
   float envelope = near * (0.3 + 0.4 * exp(-hp / 50.0) + 1.2 * exp(-p.y / 120.0));
   if (fogAmount > 0.001 && h > -2.0 && envelope * max(0.25, 6.0 * exp(-adx / 50.0)) > 0.002) {
-    vec2 fq = vec2(dx / 1.7, h) / 85.0 + vec2(t * 0.012, -t * 0.03) + uExtra.zw;
-    vec2 fw = vec2(fbm(fq * 1.3 + vec2(1.7, 9.2) + t * 0.03), fbm(fq * 1.3 + vec2(8.3, 2.8) - t * 0.025));
+    vec2 fq = vec2(dx / 1.7, h) / 85.0 + vec2(fogTime * 0.012, -fogTime * 0.03) + uExtra.zw;
+    vec2 fw = vec2(fbm(fq * 1.3 + vec2(1.7, 9.2) + fogTime * 0.03), fbm(fq * 1.3 + vec2(8.3, 2.8) - fogTime * 0.025));
     float cloud = fbm(fq + 1.4 * fw);
     float density = smoothstep(0.5, 0.78, cloud);
     float lit = exp(-adx / 50.0);
@@ -351,12 +353,12 @@ void main() {
   float dustAmount = uAmount.z;
   if (dustAmount > 0.001) {
     float dustLp = log(max(psi, 1.0) / (120.0 * flare * flare)) * 2.2;
-    vec2 flowCell = vec2(dustLp / 1.1, (along + t * 0.22) / 0.06);
+    vec2 flowCell = vec2(dustLp / 1.1, (along + energyTime * 0.22) / 0.06);
     vec2 cellId = floor(flowCell) + vec2(sideSign * 131.0, 0.0);
     vec2 cellJitter = vec2(hash(cellId + 1.7), hash(cellId + 8.3));
     vec2 particleFlow = (floor(flowCell) + 0.1 + cellJitter * 0.8) * vec2(1.1, 0.06);
     float particlePsi = 120.0 * flare * flare * exp(particleFlow.x / 2.2);
-    float particleAlong = particleFlow.y - t * 0.22;
+    float particleAlong = particleFlow.y - energyTime * 0.22;
     float particleX = sqrt(particlePsi * exp(-2.0 * particleAlong)) - 1.0;
     float particleH = sqrt(particlePsi * exp(2.0 * particleAlong)) - 1.0;
     float particleDist = length(vec2(adx - particleX, hp - particleH)) * uScale;
@@ -493,7 +495,7 @@ export const LaserFlow = ({
   onIntroComplete,
   beamPosition = 0.6,
   surfaceLevel = 1,
-  color = '#3847ff',
+  color = '#ff0000',
   intensity = 1.8,
   beamWidth = 1.5,
   flare = 1.5,
