@@ -90,10 +90,11 @@ function Stream({ selected, onSelect, onHover }: Props) {
   const maps = useMemo(() => domains.map((d) => engraving(d.symbol, light)), [light])
   const material = useMemo(() => {
     const glass = new T.MeshPhysicalMaterial({
-      color: light ? '#7EC8F5' : '#E00A4F',
+      color: light ? '#87CEEB' : '#E00A4F',
       metalness: 0,
       roughness: c.frost * 0.12,
       opacity: 1,
+      toneMapped: !light,
       transmission: light ? 0 : 0.94,
       ior: c.ior,
       dispersion: c.dispersion,
@@ -106,7 +107,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
     })
     // Internal reflection at the polished rim samples the same studio as the outer surface.
     glass.onBeforeCompile = (shader) => {
-      if (light) shader.uniforms.edgeTint = { value: new T.Color('#A5D8FF') }
+      if (light) shader.uniforms.edgeTint = { value: new T.Color('#A5DFFF') }
       shader.uniforms.studioMap = { value: environment }
       shader.vertexShader =
         'varying vec3 coinLocal;\n' +
@@ -128,7 +129,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
           float band = smoothstep(.50,.56,abs(fract(radial*2.5 + ray.x*.65)-.5)*1.6);
           ${light ? `
           vec3 reflection = min(strips, vec3(.65)) * (.04 + rim * .07);
-          outgoingLight = mix(diffuseColor.rgb, edgeTint, rim * .94)
+          outgoingLight = mix(diffuseColor.rgb, edgeTint, rim)
             + reflection + edgeTint * rim * band * .04;
           ` : `
           vec3 internal = vec3(.12,.0004,.012) * (.5 + ray.x*.45) + strips * vec3(.16,.003,.018);
@@ -157,8 +158,8 @@ function Stream({ selected, onSelect, onHover }: Props) {
         blending: light ? T.NormalBlending : T.AdditiveBlending,
         side: T.DoubleSide,
         uniforms: {
-          tint: { value: new T.Color(light ? '#A5D8FF' : '#FF3868') },
-          strength: { value: c.glow * (light ? .3 : 1) },
+          tint: { value: new T.Color(light ? '#A5DFFF' : '#FF3868') },
+          strength: { value: c.glow * (light ? .12 : 1) },
         },
         vertexShader: `varying vec2 point;
       void main(){point=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -184,7 +185,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
     }
     if (haloMesh.current)
       haloMesh.current.material.uniforms.strength.value =
-        c.glow * (light ? .3 : 1) * (1 + 0.035 * c.pulse * Math.sin(clock.current * 1.7))
+        c.glow * (light ? .12 : 1) * (1 + 0.035 * c.pulse * Math.sin(clock.current * 1.7))
     const dt = Math.min(delta, 0.05),
       blend = 1 - Math.exp(-dt * 7)
     velocity.current = T.MathUtils.damp(

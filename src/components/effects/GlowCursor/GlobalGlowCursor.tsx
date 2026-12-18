@@ -30,7 +30,7 @@ export default function GlobalGlowCursor({ enabled = true }: { enabled?: boolean
 
   return createPortal(
     <div className="global-glow-cursor" aria-hidden="true">
-      <GlowCursor color={theme.light ? '#60BFFF' : theme.accent} intensity={1.3} trailWidth={3} linger={1.4}
+      <GlowCursor color={theme.light ? '#38BDF8' : theme.accent} secondaryColor={theme.light ? '#38BDF8' : undefined} intensity={1.3} trailWidth={3} linger={1.4}
         glow={1.2} hotspot={0.8} followSpeed={0.6} grain={0} clickBurst
         quality="high" theme={theme.light ? 'light' : 'dark'} blendMode={theme.light ? 'normal' : 'screen'} maxDevicePixelRatio={2}
         excludeSelector=".identity-portrait" enabled />
