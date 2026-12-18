@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChapterHeading, Layers } from '../components/Chapter'
 import LaserFlow from '../components/effects/LaserFlow/LaserFlow'
+import { IdentityPortrait } from '../components/IdentityPortrait'
 import { profile } from '../config/portfolio'
 import '../styles/identity.css'
 
@@ -68,7 +69,10 @@ export function NextChapter({
       <div className="identity-masthead">
         <div><ChapterHeading chapter="identity" /><p className="cover-signature">{profile.name}</p>
           <p className="cover-role">{profile.role}</p></div>
-        <div data-entered={entered} className="identity-monogram" aria-hidden="true">PSR</div>
+        <div className="identity-portrait-lockup">
+          <IdentityPortrait />
+          <div data-entered={entered} className="identity-monogram" aria-hidden="true">PSR</div>
+        </div>
       </div>
       <div className="bio-layout">
         <div><h3>{profile.identity}</h3><dl>{profile.details.map(([label, value]) =>
