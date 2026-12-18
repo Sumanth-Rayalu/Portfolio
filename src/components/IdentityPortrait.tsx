@@ -28,8 +28,8 @@ export function IdentityPortrait() {
   return <div ref={container} className="identity-portrait" role="img" aria-label="P. Sumanth Rayalu in a black suit">
     <img src="/exhibition/identity-portrait.webp" alt="" width="1122" height="1402" decoding="async" loading="lazy" />
     {entered && !reduced && <HalftoneReveal src="/exhibition/identity-portrait.webp" fit="contain"
-      mode="mono" shape="dot" inkColor="#D4D4D4" paperColor="#000000"
-      accentColor="#E82323" cellSize={3} dotScale={1} contrast={1.05}
+      mode="mono" shape="ascii" inkColor="#D4D4D4" paperColor="#000000"
+      accentColor="#E82323" cellSize={5} dotScale={1} contrast={1.05}
       revealRadius={width * .39} softness={.65} linger={.4}
       intro wander={false} clickBurst={false} />}
   </div>

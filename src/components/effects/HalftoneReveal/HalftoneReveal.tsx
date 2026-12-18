@@ -9,7 +9,7 @@ const DEFAULT_SRC = 'https://images.unsplash.com/photo-1693250707557-a846a014b32
 
 export type HalftoneRevealMode = 'mono' | 'duotone' | 'color';
 
-export type HalftoneRevealShape = 'dot' | 'ellipse' | 'square' | 'diamond' | 'line' | 'cross';
+export type HalftoneRevealShape = 'dot' | 'ellipse' | 'square' | 'diamond' | 'line' | 'cross' | 'ascii';
 
 export interface HalftoneRevealProps {
   src?: string;
@@ -103,6 +103,7 @@ const VIEW = `#version 300 es
 precision highp float;
 uniform sampler2D uImage;
 uniform sampler2D uMask;
+uniform sampler2D uGlyphs;
 uniform vec2 uResolution;
 uniform vec2 uView;
 uniform float uDpr;
@@ -288,7 +289,18 @@ void main() {
   float grow = smoothstep(0.0, 1.0, clamp((uIntro * 1.7 - delay) / 0.45, 0.0, 1.0));
 
   vec3 print = uPaper;
-  if (uMode < 0.5) {
+  if (uShape > 5.5) {
+    vec2 cell = vec2(uCell, uCell * 1.5);
+    vec2 samplePoint = (floor(p / cell) + 0.5) * cell;
+    vec4 image = photo(samplePoint, log2(max(cell.x * uTexels, 1.0)), 0.0);
+    float luminance = clamp(dot(gradeColor(image.rgb), LUMA), 0.0, 1.0);
+    // The atlas runs from sparse punctuation to dense characters: .:-=+*#%@
+    float glyph = floor(luminance * 8.999);
+    vec2 glyphUv = vec2((glyph + fract(p.x / cell.x)) / 9.0, fract(p.y / cell.y));
+    float ink = texture(uGlyphs, glyphUv).a;
+    float visible = image.a * smoothstep(0.01, 0.065, luminance) * grow;
+    print = mix(uPaper, uInk, ink * visible);
+  } else if (uMode < 0.5) {
     float k = dots(p, base, coverage(photo(center(p, base), lod, 0.5)), 0.0, grow);
     print = mix(uPaper, uInk, k);
   } else if (uMode < 1.5) {
@@ -340,13 +352,14 @@ void main() {
   float r = reach(1.0) * 1.08 * shown;
   float w = max(fwidth(d), 0.0001) * 0.75;
   float k = smoothstep(r + w, r - w, d) * clamp(r / (w * 2.0), 0.0, 1.0);
+  if (uShape > 5.5) k = shown;
   vec4 sharp = photo(p, 0.0, 0.0);
   vec3 real = mix(uPaper, sharp.rgb, sharp.a);
   outColor = vec4(mix(print, real, k), 1.0);
 }`;
 
 const MODES: Record<string, number> = { mono: 0, duotone: 1, color: 2 };
-const SHAPES: Record<string, number> = { dot: 0, ellipse: 1, square: 2, diamond: 3, line: 4, cross: 5 };
+const SHAPES: Record<string, number> = { dot: 0, ellipse: 1, square: 2, diamond: 3, line: 4, cross: 5, ascii: 6 };
 const MAX_BURSTS = 4;
 const BURST_SECONDS = 1.3;
 const INTRO_SECONDS = 1.4;
@@ -517,6 +530,7 @@ const HalftoneReveal = ({
     const viewUniforms = locate(gl, viewProgram, [
       'uImage',
       'uMask',
+      'uGlyphs',
       'uResolution',
       'uView',
       'uDpr',
@@ -556,6 +570,29 @@ const HalftoneReveal = ({
     const imageTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, imageTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    // Rasterize the monospace alphabet once; the fragment shader selects a
+    // glyph per luminance cell without adding DOM nodes or a second loop.
+    const atlas = document.createElement('canvas');
+    atlas.width = 32 * 9;
+    atlas.height = 48;
+    const glyphContext = atlas.getContext('2d');
+    if (glyphContext) {
+      glyphContext.font = '40px monospace';
+      glyphContext.textAlign = 'center';
+      glyphContext.textBaseline = 'middle';
+      glyphContext.fillStyle = '#ffffff';
+      Array.from('.:-=+*#%@').forEach((character, index) => {
+        glyphContext.fillText(character, index * 32 + 16, 24);
+      });
+    }
+    const glyphTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glyphTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -699,6 +736,9 @@ const HalftoneReveal = ({
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, masks[0].texture);
       gl.uniform1i(viewUniforms.uMask, 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, glyphTexture);
+      gl.uniform1i(viewUniforms.uGlyphs, 2);
       gl.uniform2f(viewUniforms.uResolution, canvas.width, canvas.height);
       gl.uniform2f(viewUniforms.uView, state.width, state.height);
       gl.uniform1f(viewUniforms.uDpr, canvas.width / state.width);
@@ -894,6 +934,7 @@ const HalftoneReveal = ({
       document.removeEventListener('visibilitychange', onVisibility);
       masks.forEach(destroyMask);
       gl.deleteTexture(imageTexture);
+      gl.deleteTexture(glyphTexture);
       gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(maskProgram);
