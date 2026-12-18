@@ -31,7 +31,7 @@ export function IdentityPortrait() {
     <img src="/exhibition/identity-portrait.webp" alt="" width="1122" height="1402" decoding="async" loading="lazy" />
     {entered && !reduced && <HalftoneReveal src="/exhibition/identity-portrait.webp" fit="contain"
       mode="mono" shape="ascii" inkColor={theme.light ? theme.text : '#D4D4D4'} paperColor={theme.light ? theme.white : '#000000'}
-      transparentPaper={theme.light} accentColor={theme.light ? '#7BA7D3' : '#E82323'} cellSize={5} dotScale={1} contrast={1.05}
+      subjectMask="/exhibition/identity-subject-mask.svg" transparentPaper={theme.light} accentColor={theme.light ? '#7BA7D3' : '#E82323'} cellSize={5} dotScale={1} contrast={1.05}
       revealRadius={width * .39} softness={.65} linger={.4}
       intro wander={false} clickBurst={false} />}
   </div>

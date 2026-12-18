@@ -23,6 +23,8 @@ export interface HalftoneRevealProps {
   accentColor?: string;
   paperColor?: string;
   transparentPaper?: boolean;
+  subjectMask?: string;
+  backdropColor?: string;
   contrast?: number;
   brightness?: number;
   invert?: boolean;
@@ -50,6 +52,7 @@ type Settings = {
   accentColor: string;
   paperColor: string;
   transparentPaper: boolean;
+  backdropColor: string;
   contrast: number;
   brightness: number;
   invert: boolean;
@@ -120,6 +123,9 @@ uniform vec3 uInk;
 uniform vec3 uAccent;
 uniform vec3 uPaper;
 uniform float uTransparentPaper;
+uniform sampler2D uSubjectMask;
+uniform float uHasSubjectMask;
+uniform vec3 uBackdrop;
 uniform float uContrast;
 uniform float uBrightness;
 uniform float uInvert;
@@ -370,8 +376,11 @@ void main() {
     vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
     vec4 original = textureLod(uImage, clamp(uv, 0.0, 1.0), 0.0);
     float photoAlpha = original.a * inside.x * inside.y;
-    outColor = mix(vec4(print * glyphAlpha, glyphAlpha),
-      vec4(original.rgb * photoAlpha, photoAlpha), k);
+    float subject = mix(1.0, texture(uSubjectMask, clamp(uv, 0.0, 1.0)).a, uHasSubjectMask);
+    vec2 edge = smoothstep(vec2(0.0), vec2(.045), uv) * smoothstep(vec2(0.0), vec2(.045), 1.0 - uv);
+    float backdropAlpha = edge.x * edge.y * (1.0 - subject);
+    vec4 revealed = vec4(original.rgb * subject + uBackdrop * backdropAlpha, subject + backdropAlpha) * photoAlpha;
+    outColor = mix(vec4(print * glyphAlpha, glyphAlpha), revealed, k);
     return;
   }
   vec4 sharp = photo(p, 0.0, 0.0);
@@ -472,6 +481,8 @@ const HalftoneReveal = ({
   accentColor = '#ff4f2a',
   paperColor = '#ffffff',
   transparentPaper = false,
+  subjectMask,
+  backdropColor = '#87CEEB',
   contrast = 1.1,
   brightness = 0,
   invert = false,
@@ -501,6 +512,7 @@ const HalftoneReveal = ({
     accentColor: String(accentColor),
     paperColor: String(paperColor),
     transparentPaper,
+    backdropColor,
     contrast,
     brightness,
     invert,
@@ -572,6 +584,9 @@ const HalftoneReveal = ({
       'uAccent',
       'uPaper',
       'uTransparentPaper',
+      'uSubjectMask',
+      'uHasSubjectMask',
+      'uBackdrop',
       'uContrast',
       'uBrightness',
       'uInvert',
@@ -625,6 +640,27 @@ const HalftoneReveal = ({
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    const subjectTexture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, subjectTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    let subjectReady = false;
+    const subjectImage = new Image();
+    if (subjectMask) {
+      subjectImage.onload = () => {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, subjectTexture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, subjectImage);
+        subjectReady = true;
+        wake();
+      };
+      subjectImage.src = subjectMask;
+    }
 
     const createMask = (width: number, height: number): MaskTarget => {
       const texture = gl.createTexture();
@@ -767,6 +803,11 @@ const HalftoneReveal = ({
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, glyphTexture);
       gl.uniform1i(viewUniforms.uGlyphs, 2);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, subjectTexture);
+      gl.uniform1i(viewUniforms.uSubjectMask, 3);
+      gl.uniform1f(viewUniforms.uHasSubjectMask, Number(subjectReady));
+      gl.uniform3fv(viewUniforms.uBackdrop, toRgb(s.backdropColor));
       gl.uniform2f(viewUniforms.uResolution, canvas.width, canvas.height);
       gl.uniform2f(viewUniforms.uView, state.width, state.height);
       gl.uniform1f(viewUniforms.uDpr, canvas.width / state.width);
@@ -968,12 +1009,14 @@ const HalftoneReveal = ({
       masks.forEach(destroyMask);
       gl.deleteTexture(imageTexture);
       gl.deleteTexture(glyphTexture);
+      subjectImage.onload = null;
+      gl.deleteTexture(subjectTexture);
       gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(maskProgram);
       gl.deleteProgram(viewProgram);
     };
-  }, [src]);
+  }, [src, subjectMask]);
 
   useEffect(() => {
     wakeRef.current?.();
