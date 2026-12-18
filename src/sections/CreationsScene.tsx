@@ -17,7 +17,7 @@ type SceneProps = {
   onForeground: (index: number) => void
   onOpen: (index: number) => void
 }
-function previews(light: boolean) {
+function previews(light: boolean, titlesOnly = false) {
   return projects.map((project, index) => {
     const canvas = document.createElement('canvas')
     canvas.width = 1024
@@ -50,7 +50,7 @@ function previews(light: boolean) {
     }
     paint()
     const media = projectMedia[index]
-    if (media) {
+    if (media && !titlesOnly) {
       const image = new Image()
       image.onload = () => paint(image)
       image.src = media.src
@@ -77,6 +77,11 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
     travel: 0,
   })
   const textures = useMemo(() => previews(light), [light])
+  const titles = useMemo(() => light ? previews(true, true) : [], [light])
+  useEffect(() => () => titles.forEach(texture => texture.dispose()), [titles])
+  const tileHover = useMemo(() => projects.map(() => ({ value: 0 })), [])
+  const glassTint = useMemo(() => new T.Color('#B9DFFF'), [])
+  const hoverTint = useMemo(() => new T.Color('#87CEEB'), [])
   const glass = useMemo(() => {
     const outline = new T.Shape()
     const edge = 0.49,
@@ -247,7 +252,14 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
       body.material.opacity = visibility * T.MathUtils.lerp(0.64 + 0.32 * front, 1, light ? hoverBlend : 0)
       material.opacity =
         (light ? T.MathUtils.lerp(0.29 + front * 0.68, 1, hoverBlend) : 0.29 + front * 0.68 + (hovered.current === i ? 0.06 : 0)) * visibility
-      panel.visible = material.opacity > 0.03
+      if (light) {
+        body.material.color.copy(glassTint).lerp(hoverTint, hoverBlend)
+        tileHover[i].value = hoverBlend
+        material.opacity *= 1 - hoverBlend
+        const title = panel.children[2] as T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
+        title.material.opacity = hoverBlend * visibility
+      }
+      panel.visible = material.opacity > 0.03 || (light && hoverBlend * visibility > 0.03)
     })
   })
   return (
@@ -307,6 +319,15 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
               <meshPhysicalMaterial
                 color={light ? '#B9DFFF' : '#341b1b'}
                 transmission={0.65}
+                customProgramCacheKey={() => light ? 'aether-tile' : 'obsidian-tile'}
+                onBeforeCompile={(shader) => {
+                  if (!light) return
+                  shader.uniforms.tileHover = tileHover[index]
+                  shader.fragmentShader = 'uniform float tileHover;\n' + shader.fragmentShader.replace(
+                    '#include <opaque_fragment>',
+                    'outgoingLight = mix(outgoingLight, diffuseColor.rgb + min(reflectedLight.directSpecular + reflectedLight.indirectSpecular, vec3(.08)), tileHover);\n#include <opaque_fragment>',
+                  ).replace('#include <tonemapping_fragment>', '#ifdef TONE_MAPPING\ngl_FragColor.rgb = mix(toneMapping(gl_FragColor.rgb), gl_FragColor.rgb, tileHover);\n#endif')
+                }}
                 roughness={0.12}
                 thickness={0.3}
                 ior={1.5}
@@ -327,6 +348,10 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
                 depthWrite={false}
               />
             </mesh>
+            {light && <mesh position-z={0.013} raycast={() => {}}>
+              <planeGeometry />
+              <meshBasicMaterial map={titles[index]} transparent opacity={0} alphaTest={0.025} depthWrite={false} />
+            </mesh>}
           </group>
         ))}
       </group>
