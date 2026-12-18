@@ -107,7 +107,10 @@ function Stream({ selected, onSelect, onHover }: Props) {
     })
     // Internal reflection at the polished rim samples the same studio as the outer surface.
     glass.onBeforeCompile = (shader) => {
-      if (light) shader.uniforms.edgeTint = { value: new T.Color('#A5DFFF') }
+      if (light) {
+        shader.uniforms.edgeTint = { value: new T.Color('#87CEEB') }
+        shader.uniforms.bevelStart = { value: 1 - c.bevel * 0.24 }
+      }
       shader.uniforms.studioMap = { value: environment }
       shader.vertexShader =
         'varying vec3 coinLocal;\n' +
@@ -116,7 +119,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
           '#include <begin_vertex>\ncoinLocal = position;',
         )
       shader.fragmentShader =
-        'varying vec3 coinLocal; uniform sampler2D studioMap; uniform vec3 edgeTint;\n' +
+        'varying vec3 coinLocal; uniform sampler2D studioMap; uniform vec3 edgeTint; uniform float bevelStart;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
@@ -128,9 +131,14 @@ function Stream({ selected, onSelect, onHover }: Props) {
           vec3 strips = texture2D(studioMap,uv).rgb;
           float band = smoothstep(.50,.56,abs(fract(radial*2.5 + ray.x*.65)-.5)*1.6);
           ${light ? `
-          vec3 reflection = min(strips, vec3(.65)) * (.04 + rim * .07);
-          outgoingLight = mix(diffuseColor.rgb, edgeTint, rim)
-            + reflection + edgeTint * rim * band * .04;
+          // The lathe profile starts both bevels at the same radius.
+          // Illuminate the physical sidewall and bevels instead of a center plane.
+          float aa = max(fwidth(radial), .0001);
+          float edge = smoothstep(bevelStart - aa, bevelStart + aa, radial);
+          float reflection = min(dot(strips, vec3(.2126,.7152,.0722)), .65);
+          vec3 face = diffuseColor.rgb + min(strips, vec3(.65)) * .04;
+          vec3 illuminatedEdge = edgeTint * (1.15 + reflection * .12);
+          outgoingLight = mix(face, illuminatedEdge, edge);
           ` : `
           vec3 internal = vec3(.12,.0004,.012) * (.5 + ray.x*.45) + strips * vec3(.16,.003,.018);
           outgoingLight = outgoingLight * mix(.032,.98,rim) + internal * mix(.26,1.,rim) + rim * band * vec3(.65,.012,.075);
@@ -155,11 +163,11 @@ function Stream({ selected, onSelect, onHover }: Props) {
       new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: light ? T.NormalBlending : T.AdditiveBlending,
+        blending: T.AdditiveBlending,
         side: T.DoubleSide,
         uniforms: {
-          tint: { value: new T.Color(light ? '#A5DFFF' : '#FF3868') },
-          strength: { value: c.glow * (light ? .12 : 1) },
+          tint: { value: new T.Color('#FF3868') },
+          strength: { value: c.glow },
         },
         vertexShader: `varying vec2 point;
       void main(){point=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -168,7 +176,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
       float light=smoothstep(.99,1.025,radius)*exp(-12.*edge)*(1.-smoothstep(1.25,1.4,radius));
       gl_FragColor=vec4(tint,.28*strength*light);}`,
       }),
-    [light],
+    [],
   )
   useEffect(() => () => halo.dispose(), [halo])
   const haloMesh = useRef<T.Mesh<T.PlaneGeometry, T.ShaderMaterial>>(null)
@@ -185,7 +193,7 @@ function Stream({ selected, onSelect, onHover }: Props) {
     }
     if (haloMesh.current)
       haloMesh.current.material.uniforms.strength.value =
-        c.glow * (light ? .12 : 1) * (1 + 0.035 * c.pulse * Math.sin(clock.current * 1.7))
+        c.glow * (1 + 0.035 * c.pulse * Math.sin(clock.current * 1.7))
     const dt = Math.min(delta, 0.05),
       blend = 1 - Math.exp(-dt * 7)
     velocity.current = T.MathUtils.damp(
@@ -346,13 +354,13 @@ function Stream({ selected, onSelect, onHover }: Props) {
           }}
         >
           <mesh geometry={geometry} material={material} />
-          <mesh
+          {!light && <mesh
             ref={i === 0 ? haloMesh : undefined}
             material={halo}
             raycast={() => {}}
           >
             <planeGeometry args={[2.8, 2.8]} />
-          </mesh>
+          </mesh>}
           {[1, -1].map((side) => (
             <mesh
               key={side}
