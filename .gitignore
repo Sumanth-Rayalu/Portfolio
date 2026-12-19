@@ -5,6 +5,14 @@ dist/
 artifacts/
 playwright-report/
 test-results/
+coverage/
+.vite/
 *.local
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
 asset-source/home-avatar.mp4
 assets-source/home-avatar.mp4
