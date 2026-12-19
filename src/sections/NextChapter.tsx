@@ -27,13 +27,12 @@ export function NextChapter({
   onIntroComplete: () => void
 }) {
   const theme = useTheme()
-  const chapter = useRef<HTMLElement>(null)
+  const laserArea = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const [entered, setEntered] = useState(false)
   const [active, setActive] = useState(false)
 
   useEffect(() => {
-    const section = chapter.current!
     const stage = document.querySelector('.rail .stage')!
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
     let visible = false
@@ -49,7 +48,7 @@ export function NextChapter({
       visible = entry.isIntersecting && entry.intersectionRect.height > 0
       update()
     }, { threshold: [0, .01] })
-    intersection.observe(section)
+    intersection.observe(laserArea.current!)
     const introduction = new MutationObserver(update)
     introduction.observe(stage, { attributes: true, attributeFilter: ['data-phase'] })
     preference.addEventListener('change', update)
@@ -62,11 +61,11 @@ export function NextChapter({
     }
   }, [onIntroComplete, onIntroStart])
 
-  return <section ref={chapter} className="chapter ex-chapter identity-spread" id="biography" aria-labelledby="identity-heading">
+  return <section className="chapter ex-chapter identity-spread" id="biography" aria-labelledby="identity-heading">
     <Layers />
-    {entered && <div className="identity-laser-effect" data-active={active} aria-hidden="true">
-      <LaserFlow {...waterfall} color={theme.energy} theme={theme.light ? 'light' : 'dark'} intro={!introComplete} introStartedAt={introStartedAt} onIntroComplete={onIntroComplete} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />
-    </div>}
+    <div ref={laserArea} className="identity-laser-effect" data-active={active} aria-hidden="true">
+      {entered && <LaserFlow {...waterfall} color={theme.energy} theme={theme.light ? 'light' : 'dark'} intro={!introComplete} introStartedAt={introStartedAt} onIntroComplete={onIntroComplete} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />}
+    </div>
     <div className="ex-content identity-laser-surface" ref={surface}>
       <div className="identity-masthead">
         <div><ChapterHeading chapter="identity" /><p className="cover-signature">{profile.name}</p>
@@ -82,7 +81,7 @@ export function NextChapter({
         <div className="bio-copy">{profile.bio.map(p => <p key={p}>{p}</p>)}<p className="closing">{profile.closing}</p></div>
       </div>
       <footer className="identity-footer">
-        <small className="media-credit">Opening cinematic uses AI-generated footage.</small>
+        <small className="media-credit"></small>
         <button className="chapter-return" onClick={onReplay}>Return to start</button>
       </footer>
     </div>

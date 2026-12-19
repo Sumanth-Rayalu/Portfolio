@@ -1,7 +1,7 @@
 // React Bits by David Haz. Official source and local adaptations documented in README.md.
 'use client';
 
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 
 import './HalftoneReveal.css';
 
@@ -13,6 +13,8 @@ export type HalftoneRevealShape = 'dot' | 'ellipse' | 'square' | 'diamond' | 'li
 
 export interface HalftoneRevealProps {
   src?: string;
+  decodedImage?: HTMLImageElement;
+  featherPhoto?: boolean;
   fit?: 'contain' | 'cover';
   mode?: HalftoneRevealMode;
   shape?: HalftoneRevealShape;
@@ -52,6 +54,7 @@ type Settings = {
   accentColor: string;
   paperColor: string;
   transparentPaper: boolean;
+  featherPhoto: boolean;
   backdropColor: string;
   contrast: number;
   brightness: number;
@@ -123,6 +126,7 @@ uniform vec3 uInk;
 uniform vec3 uAccent;
 uniform vec3 uPaper;
 uniform float uTransparentPaper;
+uniform float uFeatherPhoto;
 uniform sampler2D uSubjectMask;
 uniform float uHasSubjectMask;
 uniform vec3 uBackdrop;
@@ -305,7 +309,8 @@ void main() {
     vec4 image = photo(samplePoint, log2(max(cell.x * uTexels, 1.0)), 0.0);
     float luminance = clamp(dot(gradeColor(image.rgb), LUMA), 0.0, 1.0);
     // The atlas runs from sparse punctuation to dense characters: .:-=+*#%@
-    float glyph = floor(luminance * 8.999);
+    float density = mix(luminance, pow(1.0 - luminance, 0.85), uFeatherPhoto);
+    float glyph = floor(density * 8.999);
     vec2 glyphUv = vec2((glyph + fract(p.x / cell.x)) / 9.0, fract(p.y / cell.y));
     float ink = texture(uGlyphs, glyphUv).a;
     float visible = image.a * smoothstep(0.01, 0.065, luminance) * grow;
@@ -315,6 +320,14 @@ void main() {
       float lowerFade = 1.0 - smoothstep(0.68, 1.0, (samplePoint.y - uFrame.y) / uFrame.w);
       glyphAlpha *= lowerFade;
       print = mix(uAccent, uInk, smoothstep(0.1, 0.45, luminance));
+      if (uFeatherPhoto > 0.5) {
+        vec2 uv = (samplePoint - uFrame.xy) / uFrame.zw;
+        vec2 edge = smoothstep(vec2(0.0), vec2(.13, .05), uv) *
+          smoothstep(vec2(0.0), vec2(.13, .05), 1.0 - uv);
+        glyphAlpha = ink * grow * lowerFade * edge.x * edge.y * image.a
+          * mix(.28, .88, density);
+        print = mix(uAccent, uInk, density);
+      }
     }
   } else if (uMode < 0.5) {
     float k = dots(p, base, coverage(photo(center(p, base), lod, 0.5)), 0.0, grow);
@@ -380,6 +393,12 @@ void main() {
     vec2 edge = smoothstep(vec2(0.0), vec2(.045), uv) * smoothstep(vec2(0.0), vec2(.045), 1.0 - uv);
     float backdropAlpha = edge.x * edge.y * (1.0 - subject);
     vec4 revealed = vec4(original.rgb * subject + uBackdrop * backdropAlpha, subject + backdropAlpha) * photoAlpha;
+    if (uFeatherPhoto > 0.5) {
+      vec2 feather = smoothstep(vec2(0.0), vec2(.13, .055), uv) *
+        smoothstep(vec2(0.0), vec2(.13, .12), 1.0 - uv);
+      float alpha = photoAlpha * feather.x * feather.y;
+      revealed = vec4(original.rgb * alpha, alpha);
+    }
     outColor = mix(vec4(print * glyphAlpha, glyphAlpha), revealed, k);
     return;
   }
@@ -471,6 +490,8 @@ const measureEdge = (context: CanvasRenderingContext2D, image: HTMLImageElement)
 
 const HalftoneReveal = ({
   src = DEFAULT_SRC,
+  decodedImage,
+  featherPhoto = false,
   fit = 'cover',
   mode = 'mono',
   shape = 'dot',
@@ -512,6 +533,7 @@ const HalftoneReveal = ({
     accentColor: String(accentColor),
     paperColor: String(paperColor),
     transparentPaper,
+    featherPhoto,
     backdropColor,
     contrast,
     brightness,
@@ -527,7 +549,8 @@ const HalftoneReveal = ({
     intro
   };
   const settingsRef = useRef(settings);
-  useEffect(() => { settingsRef.current = settings; });
+  const uploadRef = useRef<((image: HTMLImageElement) => void) | null>(null);
+  useLayoutEffect(() => { settingsRef.current = settings; });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -584,6 +607,7 @@ const HalftoneReveal = ({
       'uAccent',
       'uPaper',
       'uTransparentPaper',
+      'uFeatherPhoto',
       'uSubjectMask',
       'uHasSubjectMask',
       'uBackdrop',
@@ -822,6 +846,7 @@ const HalftoneReveal = ({
       gl.uniform3fv(viewUniforms.uAccent, toRgb(s.accentColor));
       gl.uniform3fv(viewUniforms.uPaper, toRgb(s.paperColor));
       gl.uniform1f(viewUniforms.uTransparentPaper, Number(s.transparentPaper));
+      gl.uniform1f(viewUniforms.uFeatherPhoto, Number(s.featherPhoto));
       gl.uniform1f(viewUniforms.uContrast, s.contrast);
       gl.uniform1f(viewUniforms.uBrightness, s.brightness);
       gl.uniform1f(viewUniforms.uInvert, s.invert ? 1 : 0);
@@ -907,11 +932,9 @@ const HalftoneReveal = ({
       if (!raf && alive && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
 
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.decoding = 'async';
-    image.onload = () => {
-      if (!alive) return;
+    uploadRef.current = (image) => {
+      if (!alive || gl.isContextLost() || state.image === image) return;
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, imageTexture);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
@@ -927,11 +950,11 @@ const HalftoneReveal = ({
           state.key = 0;
         }
       }
+      if (!state.image) state.introStart = performance.now();
       state.image = image;
-      state.introStart = performance.now();
+      if (visible && !resizePending) drawView(settingsRef.current, performance.now());
       wake();
     };
-    image.src = src;
 
     const locatePointer = (event: PointerEvent) => {
       const rect = container.getBoundingClientRect();
@@ -993,7 +1016,7 @@ const HalftoneReveal = ({
       alive = false;
       cancelAnimationFrame(raf);
       wakeRef.current = null;
-      image.onload = null;
+      uploadRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();
       container.removeEventListener('pointermove', onMove);
@@ -1016,7 +1039,20 @@ const HalftoneReveal = ({
       gl.deleteProgram(maskProgram);
       gl.deleteProgram(viewProgram);
     };
-  }, [src, subjectMask]);
+  }, [subjectMask]);
+
+  useEffect(() => {
+    if (decodedImage) {
+      uploadRef.current?.(decodedImage);
+      return;
+    }
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.decoding = 'async';
+    image.onload = () => uploadRef.current?.(image);
+    image.src = src;
+    return () => { image.onload = null; };
+  }, [src, decodedImage, subjectMask]);
 
   useEffect(() => {
     wakeRef.current?.();

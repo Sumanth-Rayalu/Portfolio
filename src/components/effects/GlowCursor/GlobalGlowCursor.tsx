@@ -1,5 +1,5 @@
 import { useTheme } from '../../../theme'
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import GlowCursor from './GlowCursor'
 import './GlobalGlowCursor.css'

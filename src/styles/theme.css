@@ -98,3 +98,6 @@ body:has(.stage[data-phase="loading"]) .theme-toggle { visibility: hidden; }
 }
 [data-theme="aether"] .gate-seal span { border-color: #38BDF8; box-shadow: inset 0 0 10px #87CEEB; }
 [data-theme="aether"] .opening .identity-headline span:last-child { color: #BAE6FD; }
+[data-theme="aether"] .identity-portrait > img {
+  mask-image: radial-gradient(ellipse 72% 69% at 50% 48%, #000 55%, transparent 100%);
+}

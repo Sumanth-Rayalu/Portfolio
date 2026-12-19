@@ -102,7 +102,6 @@ test('production opening, reversible sequence, portrait hold and chapter overlap
   await capture(page, '10-chapter-overlap')
   await seek(page, 1)
   await expect(page.getByRole('heading', { name: 'Beyond the Code.' })).toBeVisible()
-  await expect(page.getByText('Opening cinematic uses AI-generated footage.')).toBeVisible()
   await expect(page.locator('.chapter')).toBeInViewport()
   await capture(page, '11-chapter')
 

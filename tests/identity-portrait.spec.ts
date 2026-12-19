@@ -48,9 +48,14 @@ test('portrait fits laptop, tablet and mobile, with touch and reduced motion', a
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
     await page.locator('.identity-portrait').scrollIntoViewIfNeeded()
-    const box = (await page.locator('.identity-portrait').boundingBox())!
-    const card = (await page.locator('.identity-laser-surface').boundingBox())!
-    const monogram = (await page.locator('.identity-monogram').boundingBox())!
+    const { box, card, monogram } = await page.evaluate(() => {
+      const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON()
+      return {
+        box: bounds('.identity-portrait'),
+        card: bounds('.identity-laser-surface'),
+        monogram: bounds('.identity-monogram'),
+      }
+    })
     expect(box.x).toBeGreaterThanOrEqual(card.x)
     expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width)
     expect(box.width / box.height).toBeCloseTo(1122 / 1402, 2)
@@ -194,4 +199,42 @@ test('static portrait remains available without WebGL2', async ({ page }) => {
   await openIdentity(page)
   await expect(page.locator('.identity-portrait canvas')).toHaveCSS('visibility', 'hidden')
   expect(await page.locator('.identity-portrait img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth === 1122)).toBe(true)
+})
+
+test('theme switching swaps the decoded portrait without resetting the canvas or scroll', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await openIdentity(page)
+  const portrait = page.locator('.identity-portrait')
+  const canvas = portrait.locator('canvas')
+  const image = portrait.locator('img')
+  await expect(canvas).toHaveAttribute('data-ready', 'true')
+  await canvas.evaluate(el => { el.dataset.testInstance = 'original' })
+  await page.waitForTimeout(1600)
+  const box = await portrait.boundingBox()
+  for (const light of [true, false, true]) {
+    const before = await page.evaluate(() => scrollY)
+    await page.getByRole('button', { name: light ? 'Switch to Aether theme' : 'Switch to Obsidian theme' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', light ? 'aether' : 'obsidian')
+    await expect(page.locator('.cinematic-theme-veil')).toHaveCount(0)
+    await expect(image).toHaveAttribute('src', light ? '/exhibition/identity-portrait-aether.png' : '/exhibition/identity-portrait.webp')
+    await expect(canvas).toHaveAttribute('data-test-instance', 'original')
+    await expect(canvas).toHaveAttribute('data-ready', 'true')
+    expect(await page.evaluate(() => scrollY)).toBe(before)
+    expect(await portrait.boundingBox()).toEqual(box)
+    if (!box) throw new Error('Portrait outside viewport')
+    await portrait.screenshot({ path: 'artifacts/identity-portrait/' + (light ? 'aether' : 'obsidian') + '-ascii.png' })
+    await page.mouse.move(box.x + box.width * .48, box.y + box.height * .16)
+    await expect(page.locator('.global-glow-cursor .glow-cursor')).toHaveAttribute('data-suppressed', 'true')
+    await page.waitForTimeout(750)
+    await portrait.screenshot({ path: 'artifacts/identity-portrait/' + (light ? 'aether' : 'obsidian') + '-photo.png' })
+    await page.mouse.move(20, 20)
+    await expect(page.locator('.global-glow-cursor .glow-cursor')).toHaveAttribute('data-suppressed', 'false')
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await portrait.scrollIntoViewIfNeeded()
+  await expect(canvas).toHaveAttribute('data-ready', 'true')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  expect(errors).toEqual([])
 })

@@ -43,7 +43,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       const request: CinematicThemeRequest = { light: next === 'aether' }
       window.dispatchEvent(new CustomEvent('psr:prepare-theme', { detail: request }))
-      const prepare = request.ready?.then(apply => ({ apply }), () => null)
+      const prepare = Promise.all([request.ready, request.portraitReady]).then(([apply]) => ({ apply }), () => null)
       if (!reduced) {
         document.body.append(veil)
         await veil.animate([circle(0), circle(radius)], {
@@ -51,9 +51,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         }).finished
       }
       const prepared = await prepare
-      if (prepare && !prepared) return
+      if (!prepared) return
       flushSync(() => setTheme(next))
-      prepared?.apply()
+      prepared.apply?.()
       if (!reduced) {
         await veil.animate([{ opacity: 1 }, { opacity: 0 }], {
           duration: 480, easing: 'ease-out', fill: 'forwards',

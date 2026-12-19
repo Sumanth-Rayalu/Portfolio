@@ -20,7 +20,6 @@ test('Waterfall enters with Identity and reuses the same renderer on reverse scr
   await expect(effect).toHaveCSS('pointer-events', 'none')
   await expect(surface).toHaveCSS('border-radius', '14px')
   await expect(surface).toContainText('Beyond the Code.')
-  await expect(surface).toContainText('Opening cinematic uses AI-generated footage.')
   await expect(surface.locator('dl > div')).toHaveCount(5)
   await expect(surface.locator('.identity-monogram')).toHaveText('PSR')
   await expect(page.locator('.portrait-niche')).toHaveCount(0)
@@ -92,9 +91,9 @@ test('Identity reveals the laser first, then the full surface across supported v
     }
     await expect.poll(async () => {
       const box = await surface.boundingBox()
-      return box ? Math.abs(box.y - viewport.height * 1.3) : Infinity
+      return box ? Math.abs(box.y - viewport.height) : Infinity
     }).toBeLessThan(3)
-    await expect(surface).not.toBeInViewport()
+    expect((await surface.boundingBox())!.y).toBeGreaterThanOrEqual(viewport.height - 1)
 
     const bounds = await surface.boundingBox()
     expect(bounds).not.toBeNull()
@@ -102,12 +101,12 @@ test('Identity reveals the laser first, then the full surface across supported v
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width + 1)
     const canvasBounds = await page.locator('.laser-flow-canvas').boundingBox()
     expect(canvasBounds).not.toBeNull()
-    expect(canvasBounds!.height).toBeGreaterThanOrEqual(viewport.height * 1.3)
+    expect(canvasBounds!.height).toBeGreaterThanOrEqual(viewport.height)
 
     await page.mouse.wheel(0, viewport.height)
     await expect.poll(async () => {
       const box = await surface.boundingBox()
-      return box ? Math.abs(box.y - viewport.height * 0.3) : Infinity
+      return box ? Math.abs(box.y) : Infinity
     }).toBeLessThan(3)
     await expect(surface).toBeInViewport()
     if (viewport.width === 1440) {
@@ -122,7 +121,7 @@ test('Identity reveals the laser first, then the full surface across supported v
     await seek(page, 1)
     await expect.poll(async () => {
       const box = await surface.boundingBox()
-      return box ? Math.abs(box.y - viewport.height * 1.3) : Infinity
+      return box ? Math.abs(box.y - viewport.height) : Infinity
     }).toBeLessThan(3)
   }
 })
@@ -197,7 +196,7 @@ test('Identity intro settles once and sustained energy remains visible for five 
   const settled = await sample()
   expect(settled.intro[1]).toBe(1)
   expect(Math.abs(settled.beamX - 1440 * 0.6)).toBeLessThan(2)
-  expect(Math.abs(settled.surface[1] - 900 * 1.3)).toBeLessThan(2)
+  expect(Math.abs(settled.surface[1] - 900)).toBeLessThan(2)
   await page.locator('#biography').screenshot({ path: 'artifacts/refinement/identity-waterfall-start.png' })
 
   const start = Date.now()

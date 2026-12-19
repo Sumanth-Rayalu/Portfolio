@@ -414,7 +414,7 @@ const TINTS = [
 
 const BASE_SATURATION = 0.78;
 const MAX_RENDER_DIM = 2048;
-const INTRO_DROP = 1.25;
+const INTRO_DROP = 1.25 / 0.65;
 const INTRO_END = 5;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
