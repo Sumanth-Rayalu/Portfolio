@@ -41,6 +41,62 @@ for (const name of ['obsidian', 'aether'] as const) {
   })
 }
 
+test('fresh storage defaults to Obsidian on a light OS and persists a manual theme choice', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ colorScheme: 'light' })
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    try {
+      if (location.origin !== 'null' && sessionStorage.getItem('__psr-theme-test-reset') !== '1') {
+        localStorage.clear()
+        sessionStorage.setItem('__psr-theme-test-reset', '1')
+      }
+    } catch { /* Storage may be unavailable in the initial document. */ }
+    const record = () => {
+      if (!document.documentElement) return
+      const current = document.documentElement
+      const samples = JSON.parse(current.dataset.themeSamples ?? '[]') as string[]
+      samples.push(`${current.dataset.theme ?? 'unset'}:${getComputedStyle(current).backgroundColor}`)
+      current.dataset.themeSamples = JSON.stringify(samples)
+    }
+    new MutationObserver(record).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    })
+    document.addEventListener('DOMContentLoaded', record, { once: true })
+    record()
+  })
+
+  try {
+    await page.goto(baseURL!)
+    expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches)).toBe(true)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'obsidian')
+    await expect(stage(page)).toHaveAttribute('data-phase', 'loading')
+    await expect(stage(page)).toHaveCSS('background-color', 'rgb(8, 8, 9)')
+    await expect(page.locator('.loading')).toHaveCSS('background-color', 'rgb(8, 8, 9)')
+    expect(await page.evaluate(() => localStorage.getItem('psr-theme'))).toBe('obsidian')
+    const themeSamples = await page.locator('html').getAttribute('data-theme-samples')
+    const startupSamples = JSON.parse(themeSamples ?? '[]') as string[]
+    expect(startupSamples.length).toBeGreaterThan(0)
+    expect(startupSamples.every(sample => sample.startsWith('obsidian:') && sample.endsWith('rgb(8, 8, 9)'))).toBe(true)
+
+    await expect.poll(() => stage(page).getAttribute('data-intro'), { intervals: [25] }).toBe('DOORS_CLOSED')
+    await ready(page)
+    await expect(canvas(page)).toHaveAttribute('data-sequence', 'obsidian')
+    await seek(page, 1)
+    await expect(page.locator('.identity-portrait')).toHaveAttribute('aria-label', 'P. Sumanth Rayalu in a black suit')
+
+    await switchTo(page, 'aether')
+    expect(await page.evaluate(() => localStorage.getItem('psr-theme'))).toBe('aether')
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'aether')
+    await ready(page)
+    await expect(canvas(page)).toHaveAttribute('data-sequence', 'aether')
+  } finally {
+    await context.close()
+  }
+})
+
 test('one doors-only replay per load, with stable scroll elsewhere', async ({ page }) => {
   test.setTimeout(120000)
   const errors: string[] = []
