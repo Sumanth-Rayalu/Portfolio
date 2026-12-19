@@ -1,3 +1,4 @@
+import type { CinematicThemeRequest } from './config/cinematic'
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import './styles/theme.css'
@@ -19,6 +20,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const palette = palettes[theme]
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.light ? '#ffffff' : palette.background)
     for (const [key, value] of Object.entries(palette)) {
       if (typeof value === 'string') document.documentElement.style.setProperty('--theme-' + key, value)
     }
@@ -32,31 +34,35 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const x = rect.left + rect.width / 2
     const y = rect.top + rect.height / 2
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-    const frames = [0, radius].map(r => ({ clipPath: 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)' }))
-    const update = () => flushSync(() => setTheme(next))
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { update(); return }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const veil = document.createElement('div')
+    veil.className = 'cinematic-theme-veil'
+    veil.style.background = next === 'aether' ? '#fff' : '#000'
+    const circle = (size: number) => ({ clipPath: 'circle(' + size + 'px at ' + x + 'px ' + y + 'px)' })
     switching.current = true
     try {
-      if (document.startViewTransition) {
-        const transition = document.startViewTransition(update)
-        await transition.ready
-        document.documentElement.animate(frames, {
-          duration: 1000, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)',
-        })
-        await transition.finished
-      } else {
-        const veil = document.createElement('div')
-        veil.className = 'theme-veil'
-        veil.style.background = 'radial-gradient(circle at ' + x + 'px ' + y + 'px, transparent var(--theme-radius), ' + palette.background + ' calc(var(--theme-radius) + 16px))'
+      const request: CinematicThemeRequest = { light: next === 'aether' }
+      window.dispatchEvent(new CustomEvent('psr:prepare-theme', { detail: request }))
+      const prepare = request.ready?.then(apply => ({ apply }), () => null)
+      if (!reduced) {
         document.body.append(veil)
-        try {
-          update()
-          await veil.animate([{ '--theme-radius': '0px' }, { '--theme-radius': radius + 'px' }],
-            { duration: 1000, easing: 'ease-in-out', fill: 'forwards' }).finished
-        } finally { veil.remove() }
+        await veil.animate([circle(0), circle(radius)], {
+          duration: 520, easing: 'ease-in-out', fill: 'forwards',
+        }).finished
       }
-    } catch { update() }
-    finally { switching.current = false }
+      const prepared = await prepare
+      if (prepare && !prepared) return
+      flushSync(() => setTheme(next))
+      prepared?.apply()
+      if (!reduced) {
+        await veil.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 480, easing: 'ease-out', fill: 'forwards',
+        }).finished
+      }
+    } finally {
+      veil.remove()
+      switching.current = false
+    }
   }
 
   return <ThemeContext.Provider value={palette}>

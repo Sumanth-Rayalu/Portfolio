@@ -91,3 +91,11 @@ The five-minute Chromium regression samples live shader uniforms and rendered pi
 The five-minute Chrome run passed. Each minute it confirmed increasing `uTime`, a settled intro bloom, and nonzero red output across the beam, impact/spread and waterfall. At 60 seconds it forced a renderer remount and confirmed both intro completion and sustained time were retained; at 120 seconds it suspended offscreen drawing, returned to Identity and confirmed elapsed time continuity. A full reload then restarted the introduction. The visually reviewed full-section captures at startup and five minutes show the complete beam impact and right-edge cascade.
 
 The remaining 32 production Chrome browser regressions also passed, including all five responsive viewports, reverse entry, reduced motion, WebGL2 fallback and Arsenal interactions. Production build/TypeScript checking, ESLint and all nine unit tests passed.
+
+## Aether cinematic intro
+
+The marble-palace source is integrated as 312 scroll-controlled frames in each responsive WebP variant. Desktop uses 1920 x 1080 at quality 86, and mobile uses 1280 x 720 at quality 81. The Aether frames, posters and manifest total 61.2 MB. The browser uses the existing bounded frame cache and preloads the destination frame before changing themes. Obsidian footage and door geometry remain intact.
+
+The saved theme sets the initial background, loader palette, door materials and Arrival sequence. A circular veil uses the destination background color before revealing the new theme. One theme switch within Arrival can replay the doors per page load. Later switches use the matching frame at the same normalized progress. Switching in the exhibition preserves scroll and component state.
+
+Verified all manifest paths, TypeScript, the production build, nine unit tests, four theme-specific Chrome checks and 17 existing loader and Obsidian browser checks. Lint passed for the intro changes. Repository-wide lint still reports existing issues in StarBorder, GlobalGlowCursor and Connection. Review captures are under artifacts/cinematic-themes/.

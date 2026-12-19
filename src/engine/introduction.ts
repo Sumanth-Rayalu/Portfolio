@@ -134,6 +134,18 @@ export function mountIntroduction(rail: HTMLElement) {
   return {
     prepare(fraction: number, warm = false) { assets = fraction; cached ||= warm },
     fail, skip: finish,
+    replayDoors() {
+      doors?.kill()
+      releaseSurface()
+      active = true
+      lock(true)
+      gsap.set(host, { autoAlpha: 0 })
+      gsap.set(gate, { autoAlpha: 1 })
+      gsap.set(panels, { xPercent: 0, rotateY: 0 })
+      gsap.set(emblems, { opacity: 1 })
+      enter('DOORS_CLOSED')
+      beginDoors()
+    },
     destroy() {
       active = false
       events.abort()
