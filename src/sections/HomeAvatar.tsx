@@ -3,8 +3,7 @@ import { mountIntroduction } from '../engine/introduction'
 import { Awakening } from '../components/Awakening'
 import { Identity } from '../components/Identity'
 import { Loading } from '../components/Loading'
-import { useTheme } from '../theme'
-import { mobileQuery, reducedQuery, type CinematicThemeRequest } from '../config/cinematic'
+import { mobileQuery, reducedQuery } from '../config/cinematic'
 import { content } from '../config/content'
 import { mountScene, poster } from '../engine/scene'
 import type { Destination } from '../engine/scene'
@@ -22,8 +21,6 @@ function useMedia(query: string) {
 }
 
 export function HomeAvatar({ replayRef }: { replayRef: Ref<() => void> }) {
-  const { light } = useTheme()
-  const replayed = useRef(false)
   const rail = useRef<HTMLDivElement>(null)
   const intro = useRef<ReturnType<typeof mountIntroduction>>(null)
   const scene = useRef<ReturnType<typeof mountScene>>(null)
@@ -47,27 +44,6 @@ export function HomeAvatar({ replayRef }: { replayRef: Ref<() => void> }) {
     }
   }, [mobile, reduced])
 
-  useEffect(() => {
-    function prepare(event: Event) {
-      const request = (event as CustomEvent<CinematicThemeRequest>).detail
-      const current = scene.current
-      const controller = intro.current
-      const element = rail.current
-      if (!current || !controller || !element) return
-      const bounds = element.getBoundingClientRect()
-      const replay = !replayed.current && !reduced && bounds.top <= 1 && bounds.bottom > innerHeight + 1
-      request.ready = current.prepareTheme(request.light, replay).then(apply => () => {
-        apply()
-        if (replay) {
-          replayed.current = true
-          controller.replayDoors()
-        }
-      })
-    }
-    window.addEventListener('psr:prepare-theme', prepare)
-    return () => window.removeEventListener('psr:prepare-theme', prepare)
-  }, [reduced])
-
   const go = (destination: Destination) => scene.current?.navigate(destination)
 
   useImperativeHandle(replayRef, () => () => scene.current?.navigate('opening'), [])
@@ -78,7 +54,7 @@ export function HomeAvatar({ replayRef }: { replayRef: Ref<() => void> }) {
         <button className="skip visually-hidden" onClick={() => go('identity')}>Skip intro</button>
         <section aria-label="The Arrival" className="opening">
           <div className="ex-effects" aria-hidden="true" />
-          <img className="scene-poster" src={poster(reduced ? 'final' : 'opening', mobile, light)} alt="" fetchPriority="high"
+          <img className="scene-poster" src={poster(reduced ? 'final' : 'opening', mobile)} alt="" fetchPriority="high"
             onError={(event) => { event.currentTarget.dataset.failed = '' }}
             onLoad={(event) => { delete event.currentTarget.dataset.failed }} />
           <canvas className="cinematic-canvas" aria-hidden="true" />

@@ -13,10 +13,10 @@ gsap.registerPlugin(ScrollTrigger)
 export type Destination = 'opening' | 'identity'
 
 const comparison = import.meta.env.DEV && new URLSearchParams(location.search).get('sequence') === 'full'
-const rootFor = (light: boolean) => comparison && !light ? '/artifacts/comparison' : cinematicRoot(light)
+const root = comparison ? '/artifacts/comparison' : cinematicRoot
 
-export function poster(name: 'opening' | 'final', mobile: boolean, light = false) {
-  return `${rootFor(light)}/posters/${name}-${mobile && (!comparison || light) ? 'mobile' : 'desktop'}.webp`
+export function poster(name: 'opening' | 'final', mobile: boolean) {
+  return `${root}/posters/${name}-${mobile && !comparison ? 'mobile' : 'desktop'}.webp`
 }
 
 function child<ElementType extends HTMLElement = HTMLElement>(parent: HTMLElement, selector: string) {
@@ -34,7 +34,6 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
   const controller = new AbortController()
   const renderFrame = reduced ? null : createRenderer(canvas, mobile)
 
-  let light = document.documentElement.dataset.theme === 'aether'
   const variant = mobile ? 'mobile' : 'desktop'
   let queue: FrameQueue | undefined
   let points: ReturnType<typeof timeline> | undefined
@@ -71,7 +70,7 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
     const posterName = p >= 0.65 ? 'final' : 'opening'
     if (posterName !== currentPoster) {
       currentPoster = posterName
-      fallback.src = poster(posterName, mobile, light)
+      fallback.src = poster(posterName, mobile)
     }
     stage.dataset.progress = p.toFixed(4)
     reveal.progress(state.entrance)
@@ -99,7 +98,7 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
       if (image && renderFrame(image)) {
         resized = false
         queue.displayed = closest
-        canvas.dataset.sequence = light ? 'aether' : 'obsidian'
+        canvas.dataset.sequence = 'obsidian'
         canvas.dataset.frame = String(closest)
         canvas.dataset.sourceTime = data.frames[closest].time.toFixed(6)
         canvas.dataset.paints = String(++paints)
@@ -176,7 +175,7 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
     rail.dataset.mode = mode
     stopScroll()
     queue?.destroy()
-    fallback.src = poster('final', mobile, light)
+    fallback.src = poster('final', mobile)
     gsap.set([identity, chapter, ...identity.querySelectorAll('[data-reveal]')], { clearProps: 'all' })
     identity.inert = chapter.inert = false
   }
@@ -190,13 +189,13 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
         prepared += weight
         if (!controller.signal.aborted) intro.prepare(prepared)
       }
-      const manifest = fetch(`${rootFor(light)}/manifest.json`, { signal: boot }).then(async (response) => {
+      const manifest = fetch(`${root}/manifest.json`, { signal: boot }).then(async (response) => {
         if (!response.ok) throw new Error('Manifest unavailable.')
         const parsed = parseManifest(await response.json())
         assetReady(.35)
         return parsed
       })
-      const opening = decodeFrame(poster('opening', mobile, light), boot).then((surface) => {
+      const opening = decodeFrame(poster('opening', mobile), boot).then((surface) => {
         surface.close()
         assetReady(.25)
         return true
@@ -225,7 +224,7 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
       draw()
       const warm = performance.getEntriesByName(new URL(data.frames[0][variant], location.href).href)
         .some(entry => (entry as PerformanceResourceTiming).decodedBodySize > 0 && (entry as PerformanceResourceTiming).transferSize === 0)
-      const cacheKey = 'psr-opening-ready-' + rootFor(light) + '-' + variant
+      const cacheKey = 'psr-opening-ready-' + root + '-' + variant
       let quickReturn = false
       try {
         quickReturn = sessionStorage.getItem(cacheKey) === '1' && performance.now() - started < 500
@@ -236,64 +235,27 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
       intro.prepare(1, warm || quickReturn)
       const final = new Image()
       final.fetchPriority = 'low'
-      final.src = poster('final', mobile, light)
+      final.src = poster('final', mobile)
     } catch {
       if (!controller.signal.aborted) { staticView(); intro.fail() }
     }
   }
 
-  let initialLoad: Promise<void> | undefined
   intro.prepare(0)
   if (mode === 'static') {
     staticView()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(18000)])
-    decodeFrame(poster('final', mobile, light), signal).then(frame => {
+    decodeFrame(poster('final', mobile), signal).then(frame => {
       frame.close()
       if (!controller.signal.aborted) intro.prepare(1)
     }).catch(() => { if (!controller.signal.aborted) intro.fail() })
   } else {
     rail.dataset.mode = mode
     startScroll()
-    initialLoad = load()
+    void load()
   }
 
   return {
-    async prepareTheme(nextLight: boolean, replay: boolean) {
-      await initialLoad
-      const boot = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
-      if (mode === 'static') {
-        const url = poster('final', mobile, nextLight)
-        const image = await decodeFrame(url, boot)
-        image.close()
-        return () => { light = nextLight; fallback.src = url }
-      }
-      const response = await fetch(`${rootFor(nextLight)}/manifest.json`, { signal: boot })
-      if (!response.ok) throw new Error('Destination cinematic manifest unavailable.')
-      const destination = parseManifest(await response.json())
-      const destinationPoints = timeline(destination.milestones)
-      const index = nearestFrame(destination.frames, sourceTime(replay ? 0 : progress, destinationPoints))
-      const image = await decodeFrame(destination.frames[index][variant], boot)
-      return () => {
-        if (controller.signal.aborted) { image.close(); return }
-        light = nextLight
-        queue?.destroy()
-        data = destination
-        points = destinationPoints
-        queue = new FrameQueue(data.frames, variant, () => { dirty = true }, mobile ? 3 : 4,
-          data.dimensions[variant], (mobile ? 56 : 128) * 1024 ** 2)
-        queue.cache.insert(index, image)
-        if (replay && trigger) {
-          if (lenis) lenis.scrollTo(trigger.start, { immediate: true, force: true })
-          else window.scrollTo({ top: trigger.start, behavior: 'instant' })
-          ScrollTrigger.update()
-          sync(0)
-        }
-        fallback.src = poster(progress >= .65 ? 'final' : 'opening', mobile, light)
-        requested = -1
-        dirty = resized = true
-        draw()
-      }
-    },
     navigate(destination: Destination) {
       intro.skip()
       if (mode === 'static') {

@@ -1,4 +1,3 @@
-import { ThemeToggle } from '../theme'
 import {
   Component,
   lazy,
@@ -136,7 +135,6 @@ export function Arsenal() {
             <button autoFocus onClick={closeDomain}>
               Close
             </button>
-            <ThemeToggle />
             <h3 id="domain-title">{domain.name}</h3>
             <ul>
               {domain.skills.map((skill, index) => (

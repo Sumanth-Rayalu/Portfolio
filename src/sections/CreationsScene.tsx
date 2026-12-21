@@ -1,8 +1,6 @@
-import { useTheme } from '../theme'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
   ParticleField,
   particleNoise as noise,
@@ -17,7 +15,7 @@ type SceneProps = {
   onForeground: (index: number) => void
   onOpen: (index: number) => void
 }
-function previews(light: boolean, titlesOnly = false) {
+function previews() {
   return projects.map((project, index) => {
     const canvas = document.createElement('canvas')
     canvas.width = 1024
@@ -35,22 +33,22 @@ function previews(light: boolean, titlesOnly = false) {
         ctx.globalAlpha = 0.82
         ctx.drawImage(image, 0, 0, 1024, 576)
         ctx.globalAlpha = 1
-        ctx.fillStyle = light ? '#ffffffa6' : '#08080942'
+        ctx.fillStyle = '#08080942'
         ctx.fillRect(0, 0, 1024, 576)
       }
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.font = '58px monospace'
-      ctx.shadowColor = light ? '#ffffff' : '#080809'
+      ctx.shadowColor = '#080809'
       ctx.shadowBlur = 18
-      ctx.fillStyle = light ? '#10203a' : '#f3f0f3'
+      ctx.fillStyle = '#f3f0f3'
       ctx.fillText(project.name.toUpperCase(), 512, 288, 900)
       ctx.restore()
       texture.needsUpdate = true
     }
     paint()
     const media = projectMedia[index]
-    if (media && !titlesOnly) {
+    if (media) {
       const image = new Image()
       image.onload = () => paint(image)
       image.src = media.src
@@ -60,9 +58,7 @@ function previews(light: boolean, titlesOnly = false) {
 }
 
 function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
-  const theme = useTheme()
-  const { light } = theme
-  const { viewport, gl } = useThree()
+  const { viewport } = useThree()
   const panels = useRef<(T.Group | null)[]>([])
   const spine = useRef<T.Group>(null)
   const sculpture = useRef<T.Group>(null)
@@ -76,12 +72,7 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
     velocity: 0,
     travel: 0,
   })
-  const textures = useMemo(() => previews(light), [light])
-  const titles = useMemo(() => light ? previews(true, true) : [], [light])
-  useEffect(() => () => titles.forEach(texture => texture.dispose()), [titles])
-  const tileHover = useMemo(() => projects.map(() => ({ value: 0 })), [])
-  const glassTint = useMemo(() => new T.Color('#B9DFFF'), [])
-  const hoverTint = useMemo(() => new T.Color('#87CEEB'), [])
+  const textures = useMemo(() => previews(), [])
   const glass = useMemo(() => {
     const outline = new T.Shape()
     const edge = 0.49,
@@ -104,20 +95,11 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
       curveSegments: 16,
     }).translate(0, 0, -0.065)
   }, [])
-  const studio = useMemo(() => {
-    const generator = new T.PMREMGenerator(gl)
-    const room = new RoomEnvironment()
-    const target = generator.fromScene(room, 0.15)
-    room.dispose()
-    generator.dispose()
-    return target
-  }, [gl])
   useEffect(
     () => () => {
       glass.dispose()
-      studio.dispose()
     },
-    [glass, studio],
+    [glass],
   )
   const tileWidth = Math.min(viewport.width * 0.65, 5.8)
   // Calibrated against the projected corners at the halfway point of each turn.
@@ -252,22 +234,16 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
       body.material.opacity = visibility * T.MathUtils.lerp(0.64 + 0.32 * front, 1, hoverBlend)
       material.opacity =
         T.MathUtils.lerp(0.29 + front * 0.68, 1, hoverBlend) * visibility
-      if (light) {
-        body.material.color.copy(glassTint).lerp(hoverTint, hoverBlend)
-        tileHover[i].value = hoverBlend
-        material.opacity *= 1 - hoverBlend
-        const title = panel.children[2] as T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
-        title.material.opacity = hoverBlend * visibility
-      }
-      panel.visible = material.opacity > 0.03 || (light && hoverBlend * visibility > 0.03)
+
+      panel.visible = material.opacity > 0.03
     })
   })
   return (
     <>
       <ambientLight intensity={0.9} />
-      <pointLight position={[-4, 3, 5]} color={light ? theme.white : '#f7e8ff'} intensity={145} />
-      <pointLight position={[3, -1, 2]} color={light ? theme.crystal : '#ff0045'} intensity={75} />
-      <pointLight position={[0, 3, -4]} color={light ? '#d7e8ff' : '#a7afca'} intensity={120} />
+      <pointLight position={[-4, 3, 5]} color={'#f7e8ff'} intensity={145} />
+      <pointLight position={[3, -1, 2]} color={'#ff0045'} intensity={75} />
+      <pointLight position={[0, 3, -4]} color={'#a7afca'} intensity={120} />
       <group ref={spine} position-z={-1.6}>
         <group ref={sculpture} position-y={-halfTravel}>
           {Array.from({ length: crystalCount }, (_, index) => {
@@ -287,7 +263,7 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
                 ]}
               >
                 <meshPhysicalMaterial
-                  color={light ? [theme.white, '#b2c4df', theme.crystal, theme.deep][index % 4] : i % 5 === 0 ? '#74515d' : '#33333c'}
+                  color={i % 5 === 0 ? '#74515d' : '#33333c'}
                   metalness={0.55}
                   roughness={0.19}
                   clearcoat={1}
@@ -317,25 +293,17 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
           >
             <mesh geometry={glass}>
               <meshPhysicalMaterial
-                color={light ? '#B9DFFF' : '#341b1b'}
+                color={'#341b1b'}
                 transmission={0.65}
-                customProgramCacheKey={() => light ? 'aether-tile' : 'obsidian-tile'}
-                onBeforeCompile={(shader) => {
-                  if (!light) return
-                  shader.uniforms.tileHover = tileHover[index]
-                  shader.fragmentShader = 'uniform float tileHover;\n' + shader.fragmentShader.replace(
-                    '#include <opaque_fragment>',
-                    'outgoingLight = mix(outgoingLight, diffuseColor.rgb + min(reflectedLight.directSpecular + reflectedLight.indirectSpecular, vec3(.08)), tileHover);\n#include <opaque_fragment>',
-                  ).replace('#include <tonemapping_fragment>', '#ifdef TONE_MAPPING\ngl_FragColor.rgb = mix(toneMapping(gl_FragColor.rgb), gl_FragColor.rgb, tileHover);\n#endif')
-                }}
+                customProgramCacheKey={() => 'obsidian-tile'}
                 roughness={0.12}
                 thickness={0.3}
                 ior={1.5}
                 metalness={0}
                 dispersion={0.02}
-                attenuationColor={light ? '#B9DFFF' : '#561826'}
+                attenuationColor={'#561826'}
                 attenuationDistance={2.5}
-                envMap={light ? studio.texture : null}
+                envMap={null}
                 envMapIntensity={0.6}
               />
             </mesh>
@@ -348,10 +316,6 @@ function Exhibition({ progress, selected, onOpen, onForeground }: SceneProps) {
                 depthWrite={false}
               />
             </mesh>
-            {light && <mesh position-z={0.013} raycast={() => {}}>
-              <planeGeometry />
-              <meshBasicMaterial map={titles[index]} transparent opacity={0} alphaTest={0.025} depthWrite={false} />
-            </mesh>}
           </group>
         ))}
       </group>

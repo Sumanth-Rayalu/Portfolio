@@ -23,7 +23,7 @@ function number(value: unknown, integer = false) {
 }
 
 function url(value: unknown) {
-  if (typeof value !== 'string' || !/^\/(?:assets\/(?:obsidian|aether)\/home|artifacts\/comparison)\/(?:desktop|mobile)\/frame_\d+\.webp$/.test(value)) {
+  if (typeof value !== 'string' || !/^\/(?:assets\/obsidian\/home|artifacts\/comparison)\/(?:desktop|mobile)\/frame_\d+\.webp$/.test(value)) {
     throw new Error('Invalid frame path.')
   }
   return value

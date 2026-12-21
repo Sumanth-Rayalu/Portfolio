@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useTheme } from '../theme'
-import type { CinematicThemeRequest } from '../config/cinematic'
 import HalftoneReveal from './effects/HalftoneReveal/HalftoneReveal'
 
 const obsidianPortrait = '/exhibition/identity-portrait.webp'
-const aetherPortrait = '/exhibition/identity-portrait-aether.png'
 const portraits = new Map<string, Promise<HTMLImageElement>>()
 const decoded = new Map<string, HTMLImageElement>()
 
@@ -25,23 +22,8 @@ function preloadPortrait(src: string) {
 }
 
 export function IdentityPortrait() {
-  const theme = useTheme()
-  const src = theme.light ? aetherPortrait : obsidianPortrait
-  useEffect(() => {
-    // Start the current portrait first, then warm the alternate in idle time.
-    const alternate = src === aetherPortrait ? obsidianPortrait : aetherPortrait
-    void preloadPortrait(src).catch(() => {})
-    const idle = window.setTimeout(() => { void preloadPortrait(alternate).catch(() => {}) }, 500)
-    function warmDestination(event: Event) {
-      const request = (event as CustomEvent<CinematicThemeRequest>).detail
-      request.portraitReady = preloadPortrait(request.light ? aetherPortrait : obsidianPortrait).catch(() => {})
-    }
-    window.addEventListener('psr:prepare-theme', warmDestination)
-    return () => {
-      clearTimeout(idle)
-      window.removeEventListener('psr:prepare-theme', warmDestination)
-    }
-  }, [src])
+  const src = obsidianPortrait
+  useEffect(() => { void preloadPortrait(src).catch(() => {}) }, [src])
   const container = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(300)
   const [entered, setEntered] = useState(false)
@@ -65,11 +47,11 @@ export function IdentityPortrait() {
       intersection.disconnect()
     }
   }, [])
-  return <div ref={container} className="identity-portrait" role="img" aria-label={theme.light ? 'P. Sumanth Rayalu in a white suit' : 'P. Sumanth Rayalu in a black suit'}>
+  return <div ref={container} className="identity-portrait" role="img" aria-label={'P. Sumanth Rayalu in a black suit'}>
     <img src={src} alt="" width="1122" height="1402" decoding="async" loading="lazy" />
     {entered && !reduced && <HalftoneReveal src={src} decodedImage={decoded.get(src)} fit="contain"
-      mode="mono" shape="ascii" inkColor={theme.light ? theme.text : '#D4D4D4'} paperColor={theme.light ? theme.white : '#000000'}
-      featherPhoto={theme.light} transparentPaper={theme.light} accentColor={theme.light ? '#38BDF8' : '#E82323'} cellSize={5} dotScale={1} contrast={1.05}
+      mode="mono" shape="ascii" inkColor={'#D4D4D4'} paperColor={'#000000'}
+      accentColor={'#E82323'} cellSize={5} dotScale={1} contrast={1.05}
       revealRadius={width * .39} softness={.65} linger={.4}
       intro wander={false} clickBurst={false} />}
   </div>

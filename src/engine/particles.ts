@@ -1,9 +1,7 @@
 ﻿const letters = ['P', 'S', 'R']
 export const boundaries = [10, 33, 66, 90]
 const font = '650 180px "Space Grotesk Variable"'
-const aetherMetal = [[0,'#256D97'],[.35,'#38BDF8'],[.54,'#87CEEB'],[.75,'#64748B'],[1,'#B5E6FA']] as const
 const obsidianMetal = [[0,'#f0eff1'],[.35,'#c2c1c8'],[.54,'#e8e8ec'],[.75,'#969198'],[1,'#bdaeb2']] as const
-const aetherPalette = ['#64748B', '#7394AA', '#4299C7', '#38BDF8', '#256D97', '#87CEEB']
 const palette = ['#58585e', '#828289', '#a6a6ad', '#c6c6cd', '#e8e8ec', '#985861']
 
 function seeded() {
@@ -78,7 +76,6 @@ export function particleSurface(host: HTMLElement) {
       const baseline = h / 2 - 20 + ascent * scale / 2
       const solid = smooth((p - 90) / 9)
       const emergence = smooth(p / 9)
-      const light = document.documentElement.dataset.theme === 'aether'
       glyphs.forEach(({letter, points, metrics}, index) => {
         const formed = letterProgress(p, index)
         if (!reduced && solid < 1) {
@@ -93,7 +90,7 @@ export function particleSurface(host: HTMLElement) {
             const y = away * (h * dot.v + drift * 5) + t * dy + away * t * (dot.u - .52) * h * .46
             const size = (.65 + dot.depth * 1.05) * (1 + t * Math.max(0, scale - 1) * .5)
             ctx.globalAlpha = emergence * (1 - solid) * (.18 + dot.depth * .47 + .32 * t)
-            ctx.fillStyle = (light ? aetherPalette : palette)[dot.tone]
+            ctx.fillStyle = palette[dot.tone]
             ctx.fillRect(x, y, size, size)
           }
         }
@@ -103,7 +100,7 @@ export function particleSurface(host: HTMLElement) {
           ctx.translate(offset, baseline)
           ctx.scale(scale, scale)
           const metal = ctx.createLinearGradient(0,-ascent,18,0)
-          for (const [stop, color] of light ? aetherMetal : obsidianMetal) metal.addColorStop(stop, color)
+          for (const [stop, color] of obsidianMetal) metal.addColorStop(stop, color)
           ctx.globalAlpha = ink
           ctx.fillStyle = metal
           ctx.fillText(letter,0,0)

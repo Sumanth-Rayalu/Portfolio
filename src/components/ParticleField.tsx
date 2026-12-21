@@ -1,4 +1,3 @@
-import { useTheme } from '../theme'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as T from 'three'
@@ -14,12 +13,11 @@ export function ParticleField({
 }: {
   motion?: RefObject<{ travel: number; velocity: number }>
 }) {
-  const theme = useTheme()
   const shared = !motion
   const particles = useMemo(() => {
     const geometry = new T.BufferGeometry(),
       positions = [],
-      colors = [], lightColors = []
+      colors = []
     const count = shared
       ? innerWidth < 680
         ? 1800
@@ -36,20 +34,17 @@ export function ParticleField({
         i % 7 === 0 ? '#e8e8ec' : i % 3 === 0 ? '#ff0045' : '#810d2a',
       )
       colors.push(color.r, color.g, color.b)
-      const light = new T.Color(i % 7 === 0 ? '#8aa9cf' : i % 3 === 0 ? '#008cff' : '#1e3a8a')
-      lightColors.push(light.r, light.g, light.b)
+
     }
     geometry.setAttribute(
       'position',
       new T.Float32BufferAttribute(positions, 3),
     )
     geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    geometry.setAttribute('lightColor', new T.Float32BufferAttribute(lightColors, 3))
     return geometry
   }, [shared])
   const particleUniforms = useMemo(
     () => ({
-      lightTheme: { value: 0 },
       elapsed: { value: 0 },
       ambient: { value: shared ? 1 : 0 },
       travel: { value: 0 },
@@ -79,7 +74,6 @@ export function ParticleField({
     const flow = motion?.current ?? state
     const uniforms = material.current?.uniforms
     if (!uniforms) return
-    uniforms.lightTheme.value = Number(theme.light)
     uniforms.elapsed.value += dt
     uniforms.travel.value = flow.travel
     uniforms.velocity.value = flow.velocity
@@ -93,10 +87,8 @@ export function ParticleField({
         vertexColors
         transparent
         depthWrite={false}
-        blending={theme.light ? T.NormalBlending : T.AdditiveBlending}
+        blending={T.AdditiveBlending}
         vertexShader={`
-            attribute vec3 lightColor;
-            uniform float lightTheme;
             uniform float elapsed,travel,velocity,pixelRatio,ambient;
             varying vec3 tint;
             varying float stretch, fade, direction;
@@ -119,7 +111,7 @@ export function ParticleField({
               direction = sign(velocity);
               fade = smoothstep(.6,3.5,-view.z)*smoothstep(0.,.8,6.5-abs(p.y))*(.35+.55*seed);
               fade *= mix(1., .90, ambient);
-              tint = mix(color, lightColor, lightTheme);
+              tint = color;
               gl_PointSize = clamp((8.+17.*seed)*pixelRatio/max(1.,-view.z),1.,8.)*stretch;
             }
           `}

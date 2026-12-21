@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test'
+import { ready } from './browser-helpers'
+
+test('dark production ignores saved themes and preserves IGRIS through section navigation', async ({ page }) => {
+  test.setTimeout(90000)
+  const errors: string[] = []
+  const missing: string[] = []
+  const forbidden: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('response', response => { if (response.status() >= 400) missing.push(response.url()) })
+  page.on('request', request => { if (request.url().includes('/aether/')) forbidden.push(request.url()) })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => localStorage.setItem('psr-theme', 'aether'))
+  await page.goto('/')
+  await ready(page)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'obsidian')
+  await expect(page.locator('.theme-toggle')).toHaveCount(0)
+  await expect(page.locator('.igris__orb canvas')).toHaveCount(1)
+  await page.locator('.igris__orb canvas').evaluate(canvas => canvas.setAttribute('data-persistent', 'yes'))
+  for (const section of ['#biography', '#arsenal', '#creations', '#connection']) {
+    const target = page.locator(section)
+    await expect(target).toHaveCount(1)
+    await target.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(400)
+  }
+  const scroll = await page.evaluate(() => scrollY)
+  const mini = await page.locator('.igris__orb').boundingBox()
+  await page.locator('.igris__orb').click()
+  await page.waitForTimeout(650)
+  const full = await page.locator('.igris__orb').boundingBox()
+  expect(Math.abs(full!.x + full!.width / 2 - 720)).toBeLessThan(2)
+  await page.mouse.move(720, 450)
+  await page.mouse.move(810, 390, { steps: 12 })
+  await page.screenshot({ path: 'artifacts/production-igris-open.png' })
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(650)
+  expect(await page.evaluate(() => scrollY)).toBe(scroll)
+  await expect(page.locator('.igris__orb canvas')).toHaveAttribute('data-persistent', 'yes')
+  expect(await page.locator('.igris__orb').boundingBox()).toEqual(mini)
+  await page.locator('.igris__orb').click()
+  await page.waitForTimeout(650)
+  await page.mouse.click(10, 100)
+  await expect(page.locator('.igris--open')).toHaveCount(0)
+  await page.waitForTimeout(650)
+  await page.screenshot({ path: 'artifacts/production-restored.png' })
+  await page.reload()
+  await ready(page)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'obsidian')
+  expect(errors).toEqual([])
+  expect(missing).toEqual([])
+  expect(forbidden).toEqual([])
+})

@@ -1,4 +1,3 @@
-import { useTheme } from '../theme'
 import { useEffect, useRef, useState } from 'react'
 import { ChapterHeading, Layers } from '../components/Chapter'
 import LaserFlow from '../components/effects/LaserFlow/LaserFlow'
@@ -26,7 +25,6 @@ export function NextChapter({
   onIntroStart: () => void
   onIntroComplete: () => void
 }) {
-  const theme = useTheme()
   const laserArea = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const [entered, setEntered] = useState(false)
@@ -64,7 +62,7 @@ export function NextChapter({
   return <section className="chapter ex-chapter identity-spread" id="biography" aria-labelledby="identity-heading">
     <Layers />
     <div ref={laserArea} className="identity-laser-effect" data-active={active} aria-hidden="true">
-      {entered && <LaserFlow {...waterfall} color={theme.energy} theme={theme.light ? 'light' : 'dark'} intro={!introComplete} introStartedAt={introStartedAt} onIntroComplete={onIntroComplete} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />}
+      {entered && <LaserFlow {...waterfall} color={'#fc0e54'} theme={'dark'} intro={!introComplete} introStartedAt={introStartedAt} onIntroComplete={onIntroComplete} surfaceRef={surface} paused={!active} dpr={matchMedia('(pointer: coarse)').matches ? .85 : 1} />}
     </div>
     <div className="ex-content identity-laser-surface" ref={surface}>
       <div className="identity-masthead">

@@ -1,10 +1,8 @@
-import { useTheme } from '../theme'
 ﻿import { Chapter } from '../components/Chapter'
 import StarBorder from '../components/StarBorder'
 import { contact } from '../config/portfolio'
 
 export function Connection() {
-  const theme = useTheme()
   return <Chapter chapter="connection">
     <nav className="contact-links" aria-label="Contact profiles">
       {contact.map(({ label, href }) => <StarBorder
@@ -13,8 +11,8 @@ export function Connection() {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        color={theme.light ? theme.accent : theme.white}
-        trailColor={theme.light ? theme.crystal : theme.white}
+        color={'#ffffff'}
+        trailColor={'#ffffff'}
         duration={4}
         direction="clockwise"
         stars={1}
@@ -25,7 +23,7 @@ export function Connection() {
         hover="lap"
         sparkle={false}
         clickPulse
-        theme={theme.light ? 'light' : 'dark'}
+        theme={'dark'}
       >{label}</StarBorder>)}
     </nav>
   </Chapter>
