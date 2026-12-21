@@ -142,7 +142,7 @@ export function mountScene(rail: HTMLElement, mobile: boolean, reduced: boolean,
 
   function startScroll() {
     if (!mobile) {
-      lenis = new Lenis({ lerp: 0.18, smoothWheel: true, syncTouch: false, autoRaf: false, prevent: () => document.documentElement.hasAttribute('data-intro-lock') })
+      lenis = new Lenis({ lerp: 0.18, smoothWheel: true, syncTouch: false, autoRaf: false, prevent: () => document.documentElement.hasAttribute('data-intro-lock') || document.documentElement.hasAttribute('data-igris-lock') })
       lenis.on('scroll', ScrollTrigger.update)
     }
     trigger = ScrollTrigger.create({
